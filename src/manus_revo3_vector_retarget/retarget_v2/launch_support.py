@@ -16,6 +16,10 @@ def backend_arguments():
         DeclareLaunchArgument("max_acceleration_rad_s2", default_value=""),
         DeclareLaunchArgument("thumb_offset_deg", default_value="",
                               description="Override profile thumb direction offset (deg); larger lowers thumb MCP"),
+        DeclareLaunchArgument("thumb_web_bias_deg", default_value="",
+                              description="Widen the thumb-index web (deg) while not pinching; empty = $REVO3_THUMB_WEB_BIAS_DEG or 0"),
+        DeclareLaunchArgument("thumb_base_smooth_weight", default_value="",
+                              description="Thumb CMP/CMR/MCP frame smoothing weight; empty = $REVO3_THUMB_BASE_SMOOTH or 0"),
     ]
 
 
@@ -43,7 +47,8 @@ def backend_process(value, side, *, namespace="", profile="", glove_id="", node_
     if value("interpolate") == "true":
         command.append("--interpolate")
     options = {"profile": profile, "glove_id": glove_id,
-               **{key: value(key) for key in ("cache_dir", "max_velocity_rad_s", "max_acceleration_rad_s2", "thumb_offset_deg")}}
+               **{key: value(key) for key in ("cache_dir", "max_velocity_rad_s", "max_acceleration_rad_s2", "thumb_offset_deg",
+                                         "thumb_web_bias_deg", "thumb_base_smooth_weight")}}
     for key, option in options.items():
         if option:
             command.extend(["--" + key.replace("_", "-"), option])

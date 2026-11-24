@@ -23,10 +23,25 @@ class SolverConfig:
     velocity_limit: float = 2.0
     acceleration_limit: float = 8.0
 
+    # Extra thumb-index web opening (deg) while no finger pinches; faded out by the
+    # pinch blend, so pinches are unchanged. 0 keeps the original behaviour.
+    thumb_web_bias_deg: float = 0.0
+    # Frame-to-frame smoothing weight for the thumb base joints (CMP/CMR/MCP) only.
+    # With a web bias the thumb target can lie beyond reach and these redundant
+    # joints may flip between equally good solutions. 0 = use smooth_weight.
+    thumb_base_smooth_weight: float = 0.0
+
     def __post_init__(self):
-        values = np.array(list(asdict(self).values()), dtype=float)
+        params = asdict(self)
+        bias = params.pop("thumb_web_bias_deg")
+        thumb_smooth = params.pop("thumb_base_smooth_weight")
+        values = np.array(list(params.values()), dtype=float)
         if not np.isfinite(values).all() or np.any(values <= 0):
             raise ValueError("Solver parameters must be finite positive values")
+        if not np.isfinite(bias) or not 0 <= bias <= 60:
+            raise ValueError("thumb_web_bias_deg must be in [0, 60]")
+        if not np.isfinite(thumb_smooth) or not 0 <= thumb_smooth <= 10:
+            raise ValueError("thumb_base_smooth_weight must be in [0, 10]")
         if self.pinch_on_m >= self.pinch_off_m or self.pinch_weight < self.pair_weight:
             raise ValueError("Invalid pinch blend interval/weights")
         if not isinstance(self.max_evaluations, int):
@@ -85,6 +100,12 @@ class Retargeter:
         self.pair_fallback = fallback/np.linalg.norm(fallback, axis=1)[:, None]
         self.last = None
         self.count = 0
+        smooth = np.full(len(robot.joint_names), self.config.smooth_weight)
+        if self.config.thumb_base_smooth_weight > 0:
+            for k, name in enumerate(robot.joint_names):
+                if any(f"_thumb_{j}_" in name for j in ("CMP", "CMR", "MCP")):
+                    smooth[k] = self.config.thumb_base_smooth_weight
+        self.smooth_sqrt = np.sqrt(smooth)
         # Non-adjacent finger centreline proxies, kept separate from true mesh collision.
         self.clearance_pairs = np.array([(a, b) for a in range(15) for b in range(a+1, 15) if a//3 != b//3])
 
@@ -110,8 +131,32 @@ class Retargeter:
         features["pair_target"] = direction * target_d[:, None]
         features["pair_weights"] = c.pair_weight + (c.pinch_weight-c.pair_weight)*blend
         features["pinch_blend"] = blend
+        features["thumb_web_bias_deg"] = self._open_thumb_web(features["directions_world"], blend)
         features["reach_target"] = np.sum(features["directions_world"]*self.lengths[:, :, None], axis=1)
         return features
+
+    def _open_thumb_web(self, directions, blend):
+        """Rotate the whole thumb target chain away from the index, in place.
+
+        Angle = thumb_web_bias_deg * (1 - strongest pinch blend): full when every
+        fingertip is >= pinch_off_m from the thumb, zero once any pair reaches
+        pinch_on_m, so pinch targets are unchanged. The axis is index x thumb (first
+        bones) from the open-hand calibration (Calibration.thumb_web_axis, palm
+        frame), kept fixed: a per-frame axis follows the index proximal bone, which
+        swings ~50 deg as the index flexes and made the thumb target jump mid-grasp.
+        Applied after the optional thumb_offset rotation. Returns degrees applied.
+        """
+        angle = np.deg2rad(self.config.thumb_web_bias_deg) * (1. - float(np.max(blend)))
+        fixed = getattr(self.calibration, "thumb_web_axis", None)
+        axis = fixed @ self.robot.palm_basis.T if fixed is not None else np.cross(directions[1, 0], directions[0, 0])
+        norm = np.linalg.norm(axis)
+        if angle <= 0 or norm < 1e-6:
+            return 0.
+        k = axis / norm
+        v = directions[0]
+        directions[0] = (v*np.cos(angle) + np.cross(k, v)*np.sin(angle)
+                         + np.outer(v @ k, k)*(1-np.cos(angle)))
+        return float(np.rad2deg(angle))
 
     def evaluate(self, q, target, previous):
         points, jac = self.robot.points(q, jacobian=True)
@@ -149,8 +194,8 @@ class Retargeter:
         residuals.append(np.maximum(0., minimum-distance)*cw)
         djc = -np.einsum('ij,ijk->ik', delta/np.maximum(distance[:, None], 1e-8), delta_j)*cw
         jacobians.append(djc*active[:, None])
-        residuals.extend([np.sqrt(c.smooth_weight)*(q-previous), np.sqrt(c.posture_weight)*q])
-        jacobians.extend([np.eye(len(q))*np.sqrt(c.smooth_weight), np.eye(len(q))*np.sqrt(c.posture_weight)])
+        residuals.extend([self.smooth_sqrt*(q-previous), np.sqrt(c.posture_weight)*q])
+        jacobians.extend([np.diag(self.smooth_sqrt), np.eye(len(q))*np.sqrt(c.posture_weight)])
         return np.concatenate(residuals), np.concatenate(jacobians)
 
     def solve(self, message):

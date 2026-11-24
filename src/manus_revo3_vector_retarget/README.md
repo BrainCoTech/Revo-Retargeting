@@ -138,6 +138,8 @@ SciPy 1.10–1.15.x、MuJoCo 3.3.7–3.x。MuJoCo 用于正运动学，无窗口
 | `max_velocity_rad_s` | 默认使用 profile；限制 MIT 速度前馈，插值模式下也限制位置变化速度 |
 | `max_acceleration_rad_s2` | 默认使用 profile，仅在插值模式下限制加速度 |
 | `thumb_offset_deg` | 默认使用 profile 的 `thumb_direction_offset.angle_deg`（左右手 30°）；越大拇指 MCP 越低，见下文“拇指方向补偿” |
+| `thumb_web_bias_deg` | 默认 `0`（关闭，或取环境变量 `REVO3_THUMB_WEB_BIAS_DEG`）；不捏合时把虎口额外张开的角度，捏合时自动淡出，见下文“虎口偏置” |
+| `thumb_base_smooth_weight` | 默认 `0`（同其他关节，或取 `REVO3_THUMB_BASE_SMOOTH`）；拇指 CMP/CMR/MCP 的帧间平滑权重，开虎口偏置时建议 `1.0` |
 
 直接模式不限制位置变化速度，profile 的速度上限仅限制 MIT 的速度前馈字段。
 骨长缓存按手套 ID、手侧、法向符号和骨架版本区分；匹配缓存经 30 帧复核后使用，
@@ -220,6 +222,19 @@ bash scripts/teleop.sh right retarget_backend:=vector thumb_offset_deg:=40
 ```
 
 左手 profile 用轴 `[-1, 0, -1]`、30°（左手掌心坐标和右手不同，右手的轴在左手上无效）。2026-11-09 实测：放松时 MCP 约 38°→33°，对掌时仍在 50° 上限，效果有限。profile 里没有这一节时不做补偿。
+
+
+## 虎口偏置
+
+Manus 骨架常把拇指外展估小，机器人虎口因此偏小。`thumb_web_bias_deg` 在拇指和所有指尖都离得较远时（≥35 mm），把人手拇指方向再往远离食指的方向转这么多度；任一指尖靠近到 35→14 mm 时平滑淡出到 0，所以捏合目标不变。转轴是标定帧里"食指第一节 × 拇指掌骨"的平均方向，之后固定不变（如果每帧跟着食指算，握拳时食指一弯转轴就偏 ~50°，拇指会突变）。读标定缓存启动时，转轴取自当次的校验帧，所以启动时手要自然张开。
+
+偏置较大时拇指目标可能超出可达范围，CMP/CMR/MCP 会在两组等价解之间来回跳，配合 `thumb_base_smooth_weight:=1.0` 使用。可以和上面的 `thumb_offset_deg` 叠加（先固定旋转，再加偏置）。
+
+```bash
+bash scripts/teleop.sh right retarget_backend:=vector thumb_web_bias_deg:=35 thumb_base_smooth_weight:=1.0
+```
+
+离线（左手录像，May3 模型，thumb_offset 30°）：偏置 35 + 平滑 1.0 时虎口张手 32°→45°、握瓶 37°→48°，捏合 <12 mm 比例食/中/无名/小 89/67/96/98% → 87/61/96/100%。
 
 ## 模型和硬件坐标
 

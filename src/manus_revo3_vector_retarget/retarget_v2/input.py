@@ -100,9 +100,18 @@ class Calibration:
     lengths: np.ndarray
     normal_sign: float = -1.
     hand_side: str = "right"
+    # Palm-frame unit axis (index proximal x thumb metacarpal) averaged over the
+    # open-hand calibration frames; the solver's thumb web bias rotates about this
+    # fixed axis. None = per-frame axis.
+    thumb_web_axis: np.ndarray | None = None
 
     def __post_init__(self):
         self.hand_side = normalize_hand_side(self.hand_side)
+        if self.thumb_web_axis is not None:
+            axis = np.asarray(self.thumb_web_axis, dtype=float)
+            if axis.shape != (3,) or not np.isfinite(axis).all() or abs(np.linalg.norm(axis)-1) > 1e-6:
+                raise ValueError("thumb_web_axis must be a finite unit 3-vector")
+            self.thumb_web_axis = axis
         self.lengths = np.asarray(self.lengths, dtype=float)
         if self.lengths.shape != (5, 3) or not np.isfinite(self.lengths).all() or np.any(self.lengths <= 0):
             raise ValueError("Calibration lengths must be a finite positive 5x3 array")
@@ -122,7 +131,14 @@ class Calibration:
         if np.max(np.abs(lengths/median-1)) > .1:
             raise ValueError("Calibration bone length inconsistency >10%")
         # Natural-open means a stable reference, not zero angles. No pose subtraction.
-        return cls(median, normal_sign, hand_side)
+        local = np.array([chains(palm_coordinates(decode(m, hand_side), normal_sign)) for m in messages])
+        index_dir = local[:, 1, 1]-local[:, 1, 0]
+        thumb_dir = local[:, 0, 1]-local[:, 0, 0]
+        cross = np.cross(index_dir/np.linalg.norm(index_dir, axis=1, keepdims=True),
+                         thumb_dir/np.linalg.norm(thumb_dir, axis=1, keepdims=True))
+        axis = cross.mean(axis=0)
+        axis = axis/np.linalg.norm(axis) if np.linalg.norm(axis) > .1 else None
+        return cls(median, normal_sign, hand_side, axis)
 
     def features(self, message):
         raw = decode(message, self.hand_side)

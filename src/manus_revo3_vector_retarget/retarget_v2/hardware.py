@@ -8,7 +8,7 @@ from .calibration_session import CalibrationSession
 from .model import RobotModel
 from .ros_hardware import HardwareTransport
 from .ros_input import ManusSubscriber
-from .solver import Retargeter
+from .solver import Retargeter, SolverConfig
 
 
 def hardware(args):
@@ -54,6 +54,10 @@ def _run_hardware(args):
         thumb_offset = (thumb_offset_deg, thumb_axis)
         print(f"Thumb direction offset: {thumb_offset_deg:g} deg about palm axis "
               f"{tuple(round(v, 3) for v in thumb_axis)}", flush=True)
+        solver_config = SolverConfig(thumb_web_bias_deg=getattr(args, "thumb_web_bias_deg", 0.) or 0.,
+                                     thumb_base_smooth_weight=getattr(args, "thumb_base_smooth_weight", 0.) or 0.)
+        print(f"Thumb web bias: {solver_config.thumb_web_bias_deg:g} deg (fades out while pinching); "
+              f"thumb base smoothing: {solver_config.thumb_base_smooth_weight:g}", flush=True)
         transport = stack.enter_context(HardwareTransport(
             profile, domain_id=args.domain, namespace=namespace, interpolate=interpolate,
             node_name=node_name))
@@ -121,7 +125,7 @@ def _run_hardware(args):
                         if solver is None:
                             cal = session.advance(sample.message)
                             if cal is not None:
-                                solver = Retargeter(robot, cal, joint_limits=(
+                                solver = Retargeter(robot, cal, solver_config, joint_limits=(
                                     profile.model_lower, profile.model_upper), thumb_offset=thumb_offset)
                         if solver is not None:
                             solve_started = time.monotonic()

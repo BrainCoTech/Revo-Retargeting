@@ -229,3 +229,64 @@ def test_thumb_offset_rotates_only_thumb_direction_targets(robot):
     # The caller's features must not be mutated by the offset.
     np.testing.assert_allclose(message["directions"][0], synthetic_features(
         robot, robot.lower + .3 * (robot.upper - robot.lower))["directions"][0], atol=1e-15)
+
+
+def _web_deg(directions):
+    t, i = directions[0, 0], directions[1, 0]
+    return np.rad2deg(np.arccos(np.clip(t @ i, -1, 1)))
+
+
+def test_thumb_web_bias_widens_open_hand_and_leaves_pinch_untouched(robot):
+    q = np.clip(np.full(21, .15), robot.lower, robot.upper)
+    features = synthetic_features(robot, q)
+    lengths = robot.finger_lengths
+    base = Retargeter(robot, FeatureCalibration(lengths))
+    biased = Retargeter(robot, FeatureCalibration(lengths), SolverConfig(thumb_web_bias_deg=20.))
+    open_b, open_w = base.targets(features), biased.targets(features)
+    assert open_b["pinch_blend"].max() == 0
+    assert open_w["thumb_web_bias_deg"] == pytest.approx(20.)
+    assert _web_deg(open_w["directions_world"]) == pytest.approx(_web_deg(open_b["directions_world"]) + 20., abs=1e-6)
+    np.testing.assert_allclose(open_w["directions_world"][1:], open_b["directions_world"][1:])
+    pinch = {k: v.copy() for k, v in features.items()}
+    pinch["tip_distances"][0] = .010
+    pinch_b, pinch_w = base.targets(pinch), biased.targets(pinch)
+    assert pinch_w["thumb_web_bias_deg"] == 0.
+    np.testing.assert_allclose(pinch_w["directions_world"], pinch_b["directions_world"])
+    np.testing.assert_allclose(pinch_w["reach_target"], pinch_b["reach_target"])
+
+
+def test_thumb_web_bias_uses_fixed_calibration_axis(robot):
+    q = np.clip(np.full(21, .15), robot.lower, robot.upper)
+    features = synthetic_features(robot, q)
+    calib = FeatureCalibration(robot.finger_lengths)
+    calib.thumb_web_axis = np.array([0., 0., 1.])
+    s = Retargeter(robot, calib, SolverConfig(thumb_web_bias_deg=20.))
+    before = features["directions"][0, 0] @ robot.palm_basis.T
+    target = s.targets(features)
+    after = target["directions_world"][0, 0]
+    axis = robot.palm_basis[:, 2]
+    assert after @ axis == pytest.approx(before @ axis, abs=1e-9)
+    p0, p1 = before - (before @ axis)*axis, after - (after @ axis)*axis
+    assert np.degrees(np.arctan2(np.cross(p0, p1) @ axis, p0 @ p1)) == pytest.approx(20., abs=1e-6)
+    flexed = {k: v.copy() for k, v in features.items()}
+    flexed["directions"][1, 0] = flexed["directions"][1, 1]
+    np.testing.assert_allclose(s.targets(flexed)["directions_world"][0], target["directions_world"][0])
+
+
+def test_thumb_base_smooth_weight_only_changes_thumb_base_rows(robot):
+    lengths = robot.finger_lengths
+    base = Retargeter(robot, FeatureCalibration(lengths))
+    tuned = Retargeter(robot, FeatureCalibration(lengths), SolverConfig(thumb_base_smooth_weight=1.0))
+    thumb_base = np.array([any(f"_thumb_{j}_" in n for j in ("CMP", "CMR", "MCP")) for n in robot.joint_names])
+    assert thumb_base.sum() == 3
+    np.testing.assert_allclose(tuned.smooth_sqrt[thumb_base], 1.0)
+    np.testing.assert_allclose(tuned.smooth_sqrt[~thumb_base], base.smooth_sqrt[~thumb_base])
+    np.testing.assert_allclose(base.smooth_sqrt, np.sqrt(SolverConfig().smooth_weight))
+
+
+@pytest.mark.parametrize("field,value", [("thumb_web_bias_deg", -1.), ("thumb_web_bias_deg", 61.),
+                                         ("thumb_base_smooth_weight", -.1), ("thumb_base_smooth_weight", 11.),
+                                         ("thumb_web_bias_deg", float("nan"))])
+def test_thumb_web_options_reject_out_of_range(field, value):
+    with pytest.raises(ValueError):
+        SolverConfig(**{field: value})

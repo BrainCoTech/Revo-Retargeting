@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from datetime import datetime, timezone
+from dataclasses import replace
 import json
 import os
 from pathlib import Path
@@ -191,7 +192,9 @@ class CalibrationSession:
                     self._cache_error = f"Cached bone lengths differ by {deviation:.1%}; collecting full calibration"
                     self._last_error = None
                     return None
-                self.calibration = self._candidate
+                # Cache stores bone lengths only; take the web-bias axis from this
+                # session's fresh validation frames (current glove fit).
+                self.calibration = replace(self._candidate, thumb_web_axis=measured.thumb_web_axis)
                 self._cache_used = True
             else:
                 lengths = np.array([np.linalg.norm(np.diff(chains(decode(frame, self.hand_side)), axis=1), axis=2)

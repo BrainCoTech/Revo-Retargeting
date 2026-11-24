@@ -5,6 +5,7 @@ import sys
 import time
 
 from .live_control import LiveController
+from .solver import SolverConfig
 from .model import RobotModel
 from .ros_input import ManusSubscriber
 
@@ -25,7 +26,9 @@ def live(args):
         robot = stack.enter_context(RobotModel(model_version=getattr(args, "model", "may3"),
                                                hand_side=hand_side))
         print(f"Model: {robot.model_version} | {robot.urdf_path}", flush=True)
-        controller = LiveController(robot, args.calibration_frames, args.timeout, args.normal_sign)
+        controller = LiveController(robot, args.calibration_frames, args.timeout, args.normal_sign, config=SolverConfig(
+            thumb_web_bias_deg=getattr(args, "thumb_web_bias_deg", 0.) or 0.,
+            thumb_base_smooth_weight=getattr(args, "thumb_base_smooth_weight", 0.) or 0.))
         stack.callback(controller.close)
         source = stack.enter_context(ManusSubscriber(None, args.glove_id, args.domain,
                                                      hand_side=hand_side))

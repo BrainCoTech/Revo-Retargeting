@@ -191,6 +191,12 @@ def main():
     p.add_argument("--normal-sign", type=float, choices=(-1., 1.), default=-1.)
     p.add_argument("--headless", action="store_true")
     p.add_argument("--auto-start", action="store_true", help="Start after initial calibration; never auto-resume a stop")
+    p.add_argument("--thumb-web-bias-deg", type=float, default=None,
+                   help="Widen the thumb-index web by this many deg while no finger pinches; fades to 0 as a "
+                        "pinch closes (35->14 mm). 0..60; default $REVO3_THUMB_WEB_BIAS_DEG or 0 (off)")
+    p.add_argument("--thumb-base-smooth-weight", type=float, default=None,
+                   help="Frame-to-frame smoothing weight for thumb CMP/CMR/MCP only (use with a web bias). "
+                        "0..10; default $REVO3_THUMB_BASE_SMOOTH or 0 (= other joints)")
     p = commands.add_parser("hardware", help="Windowless service-controlled Revo3 ROS output (real or driver mock)")
     p.add_argument("--hand-side", choices=("left", "right"), default="right")
     p.add_argument("--model", choices=("may3",), default="may3")
@@ -212,7 +218,24 @@ def main():
     p.add_argument("--cache-dir", type=Path, help="Bone-length cache directory; default $XDG_CACHE_HOME/manus_revo3_vector_retarget")
     p.add_argument("--thumb-offset-deg", type=float,
                    help="Override the profile thumb_direction_offset angle (deg, -90..90); larger lowers thumb MCP")
+    p.add_argument("--thumb-web-bias-deg", type=float, default=None,
+                   help="Widen the thumb-index web by this many deg while no finger pinches; fades to 0 as a "
+                        "pinch closes (35->14 mm). 0..60; default $REVO3_THUMB_WEB_BIAS_DEG or 0 (off)")
+    p.add_argument("--thumb-base-smooth-weight", type=float, default=None,
+                   help="Frame-to-frame smoothing weight for thumb CMP/CMR/MCP only (use with a web bias). "
+                        "0..10; default $REVO3_THUMB_BASE_SMOOTH or 0 (= other joints)")
     args = parser.parse_args()
+    if args.command in ("live", "hardware"):
+        import os
+        for name, env, high in (("thumb_web_bias_deg", "REVO3_THUMB_WEB_BIAS_DEG", 60.),
+                                ("thumb_base_smooth_weight", "REVO3_THUMB_BASE_SMOOTH", 10.)):
+            if getattr(args, name) is None:
+                try:
+                    setattr(args, name, float(os.environ.get(env, "0") or "0"))
+                except ValueError:
+                    parser.error(f"${env} must be a number")
+            if not (np.isfinite(getattr(args, name)) and 0 <= getattr(args, name) <= high):
+                parser.error(f"--{name.replace('_', '-')} must be within [0, {high:g}]")
     if getattr(args, "stride", 1) < 1 or (getattr(args, "max_frames", None) is not None and args.max_frames < 2):
         parser.error("stride >=1, max-frames >=2")
     if args.command == "hardware":
