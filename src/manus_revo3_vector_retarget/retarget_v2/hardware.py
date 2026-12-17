@@ -6,6 +6,7 @@ import time
 from .hardware_profile import HardwareProfile
 from .calibration_session import CalibrationSession
 from .model import RobotModel
+from . import range_profile
 from .ros_hardware import HardwareTransport
 from .ros_input import ManusSubscriber
 from .solver import Retargeter, SolverConfig
@@ -47,9 +48,18 @@ def _run_hardware(args):
         profile = HardwareProfile(robot, path=args.profile, motion_scale=args.motion_scale,
                                   max_velocity_rad_s=getattr(args, "max_velocity_rad_s", None),
                                   max_acceleration_rad_s2=getattr(args, "max_acceleration_rad_s2", None))
+        # A missing 'latest' falls back to the direction solver; a broken file stops this side.
+        range_spec = getattr(args, "range_profile", "") or ""
+        operator_range, range_message = range_profile.resolve(range_spec, hand_side)
+        print(f"Operator range: {range_message}", flush=True)
+        range_status = dict(active=operator_range is not None, requested=range_spec, message=range_message,
+                            warnings=[])
+        if operator_range is not None:
+            range_profile.check_model(operator_range.meta.get("source", {}), robot)
         thumb_offset_deg = getattr(args, "thumb_offset_deg", None)
         if thumb_offset_deg is None:
-            thumb_offset_deg = getattr(profile, "thumb_offset_deg", 0.)
+            # The personalized map already targets the reference thumb posture.
+            thumb_offset_deg = 0. if operator_range is not None else getattr(profile, "thumb_offset_deg", 0.)
         thumb_axis = getattr(profile, "thumb_offset_axis", (0., 0., 1.))
         thumb_offset = (thumb_offset_deg, thumb_axis)
         print(f"Thumb direction offset: {thumb_offset_deg:g} deg about palm axis "
@@ -126,7 +136,12 @@ def _run_hardware(args):
                             cal = session.advance(sample.message)
                             if cal is not None:
                                 solver = Retargeter(robot, cal, solver_config, joint_limits=(
-                                    profile.model_lower, profile.model_upper), thumb_offset=thumb_offset)
+                                    profile.model_lower, profile.model_upper), thumb_offset=thumb_offset,
+                                    range_profile=operator_range)
+                                if operator_range is not None:
+                                    range_status["warnings"] = operator_range.input_warnings(cal)
+                                    for warning in range_status["warnings"]:
+                                        print(f"Operator range warning: {warning}", flush=True)
                         if solver is not None:
                             solve_started = time.monotonic()
                             q, solve_status = solver.solve(sample.message)
@@ -181,7 +196,8 @@ def _run_hardware(args):
                              input_error=input_error, solve=solve_status,
                              reason=input_error or ('Checking saved bone lengths' if phase == 'CHECKING_CACHE'
                                     else 'Collecting bone lengths' if phase == 'CALIBRATING' else phase),
-                             target_model_q=target_model_q, target_hardware_q=target_hardware_q)
+                             target_model_q=target_model_q, target_hardware_q=target_hardware_q,
+                             operator_range=range_status)
                 transport.update_retarget_status(front, generation)
                 current = transport.snapshot()
                 transition = (current['phase'], current.get('reason'), current.get('last_error'))

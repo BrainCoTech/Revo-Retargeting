@@ -3,3 +3,5 @@ __pycache__/
 *.pyc
 *.egg-info/
 results/
+retarget_v2/compare_ui/node_modules/
+retarget_v2/compare_ui/dist/

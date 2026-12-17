@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Revo3 · 范围标定对比</title>
+  <style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <i data-lucide="box"></i><strong>Revo3</strong><h1>重定向对比</h1>
+  <span id="mode"></span><span id="side"></span><span id="profile"></span>
+  <span id="status" role="status"></span>
+</header>
+<main>
+  <div class="toolbar">
+    <div id="fingers" role="group" aria-label="拇指对指对象">
+      <button>食指</button><button>中指</button><button>无名指</button><button>小指</button>
+    </div>
+    <div id="human">
+      <span>人手指尖距 <b id="distance">—</b> mm</span>
+      <span>末节夹角 <b id="angle">—</b></span>
+      <span>最近点 <b id="location">—</b></span>
+      <span id="band"></span>
+    </div>
+    <div class="tools">
+      <button id="palm" title="掌面视角"><i data-lucide="hand"></i></button>
+      <button id="lateral" title="侧面视角"><i data-lucide="axis-3d"></i></button>
+      <button id="reset" title="重置两侧视角"><i data-lucide="rotate-ccw"></i></button>
+    </div>
+  </div>
+  <section class="stage">
+    <div class="labels"><h2><span>A</span><small id="baseline">原版 Vector</small></h2><h2><span>B</span>范围标定</h2></div>
+    <canvas id="scene" aria-label="同步关节仿真"></canvas>
+    <div class="readings"><div id="a"></div><div id="b"></div></div>
+  </section>
+  <section id="timeline">
+    <div class="chart-head">
+      <select id="metric" aria-label="曲线指标">
+        <option value="gap">外壳间隙 · mm</option>
+        <option value="beta">对指权重</option>
+        <option value="angle">末节夹角 · °</option>
+        <option value="t">手指最近点 · DIP → 指尖</option>
+        <option value="bend">拇指弯曲 · °</option>
+        <option value="reach">拇指尖沿手指方向 · mm</option>
+      </select>
+      <div class="legend"><span>A 原版</span><span>B 范围标定</span><span id="inputLegend" hidden>人手</span></div>
+      <button id="prevEvent" title="上一处接近片段"><i data-lucide="chevron-left"></i></button>
+      <span id="eventCount"></span>
+      <button id="nextEvent" title="下一处接近片段"><i data-lucide="chevron-right"></i></button>
+    </div>
+    <div id="plot">
+      <canvas id="trace"></canvas><div id="cursor"></div>
+      <input type="range" id="seek" min="0" value="0" aria-label="回放位置">
+    </div>
+    <div class="controls">
+      <button id="back" title="上一帧"><i data-lucide="step-back"></i></button>
+      <button id="play" title="播放"><i data-lucide="play"></i></button>
+      <button id="forward" title="下一帧"><i data-lucide="step-forward"></i></button>
+      <span id="clock"></span><span id="number"></span>
+      <select id="speed" aria-label="回放倍速"><option>0.1×</option><option>0.25×</option><option>0.5×</option><option selected>1×</option><option>2×</option></select>
+      <select id="segment" aria-label="跳转到片段"></select>
+      <button id="download" title="导出当前手指的逐帧 CSV"><i data-lucide="download"></i></button>
+    </div>
+  </section>
+  <div id="live" hidden>
+    <button id="freeze" title="暂停画面"><i data-lucide="pause"></i></button><span id="liveTime"></span>
+    <div id="liveBend" title="拇指首段与末段的夹角，接近 0° 表示伸直">
+      拇指弯曲 <span>人手 <b id="bendHuman">—</b></span>
+      <span>A <b id="bendA">—</b></span><span>B <b id="bendB">—</b></span>
+    </div>
+    <div id="liveReach" title="拇指尖在掌面坐标沿手指方向的位置，0 为四指掌指关节连线">
+      拇指尖沿手指 <span>A <b id="reachA">—</b></span><span>B <b id="reachB">—</b> mm</span>
+    </div>
+  </div>
+</main>
+<script type="application/json" id="payload">/*DATA*/</script>
+<script>/*VIEWER*/</script>
+</body>
+</html>

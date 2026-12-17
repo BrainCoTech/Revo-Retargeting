@@ -160,8 +160,16 @@ def evaluate(args):
 
 
 def main():
+    import sys
+    if len(sys.argv) > 1 and sys.argv[1] == "range":
+        # Operator range calibration has its own nested commands.
+        from .range_cli import main as range_main
+        raise SystemExit(range_main(sys.argv[2:]))
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("range", help="Operator range calibration: capture | fit | show | eval (see range --help)")
+    from .compare import add_parser as add_compare_parser
+    add_compare_parser(commands)
     p = commands.add_parser("evaluate")
     p.add_argument("--hand-side", choices=("left", "right"), default="right")
     p.add_argument("capture", type=Path)
@@ -197,6 +205,7 @@ def main():
     p.add_argument("--thumb-base-smooth-weight", type=float, default=None,
                    help="Frame-to-frame smoothing weight for thumb CMP/CMR/MCP only (use with a web bias). "
                         "0..10; default $REVO3_THUMB_BASE_SMOOTH or 0 (= other joints)")
+    p.add_argument("--range-profile", default="", help="Operator range calibration: '', 'latest' or a profile YAML or JSON path")
     p = commands.add_parser("hardware", help="Windowless service-controlled Revo3 ROS output (real or driver mock)")
     p.add_argument("--hand-side", choices=("left", "right"), default="right")
     p.add_argument("--model", choices=("may3",), default="may3")
@@ -224,6 +233,9 @@ def main():
     p.add_argument("--thumb-base-smooth-weight", type=float, default=None,
                    help="Frame-to-frame smoothing weight for thumb CMP/CMR/MCP only (use with a web bias). "
                         "0..10; default $REVO3_THUMB_BASE_SMOOTH or 0 (= other joints)")
+    p.add_argument("--range-profile", default="",
+                   help="Operator range calibration: 'latest' (this hand's library pointer; none -> direction "
+                        "solver) or a profile YAML or JSON path. Empty: direction solver")
     args = parser.parse_args()
     if args.command in ("live", "hardware"):
         import os
@@ -261,6 +273,12 @@ def main():
             parser.error("live requires domain 0..232, calibration-frames >=30, timeout >0")
         from .live import live
         live(args)
+    elif args.command == "compare":
+        from .compare import compare
+        try:
+            compare(args)
+        except ValueError as exc:
+            parser.error(str(exc))
     elif args.command == "evaluate":
         evaluate(args)
     elif args.command == "view":

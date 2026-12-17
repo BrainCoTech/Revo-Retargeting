@@ -5,6 +5,7 @@ import numpy as np
 from scipy.optimize import least_squares
 
 from .input import FINGERS
+from .range_profile import FOUR, THUMB_JOINTS, check_model, fan_spread, finger_angles, thumb_clearance, thumb_spread_deg
 
 
 @dataclass
@@ -70,7 +71,7 @@ def thumb_offset_matrix(angle_deg, axis_palm):
 
 
 class Retargeter:
-    def __init__(self, robot, calibration, config=None, joint_limits=None, thumb_offset=None):
+    def __init__(self, robot, calibration, config=None, joint_limits=None, thumb_offset=None, range_profile=None):
         """``thumb_offset`` is ``None`` or ``(angle_deg, axis_palm)``; see thumb_offset_matrix."""
         hand_side = getattr(robot, "hand_side", "right")
         if getattr(calibration, "hand_side", hand_side) != hand_side:
@@ -90,7 +91,7 @@ class Retargeter:
             self.lower, self.upper = lower.copy(), upper.copy()
         self.thumb_offset = None if thumb_offset is None else (float(thumb_offset[0]), tuple(map(float, thumb_offset[1])))
         self.thumb_rotation = None if thumb_offset is None or self.thumb_offset[0] == 0. else thumb_offset_matrix(*thumb_offset)
-        self.q =np.clip(np.full(len(robot.joint_names), .08), self.lower+1e-6, self.upper-1e-6)
+        self.q = np.clip(np.full(len(robot.joint_names), .08), self.lower+1e-6, self.upper-1e-6)
         index = {n: i for i, n in enumerate(robot.point_names)}
         self.chain_ids = np.array([[index[f"{f}_{p}"] for p in ("root", "pip", "dip", "tip")] for f in FINGERS])
         self.lengths = np.asarray(robot.finger_lengths)
@@ -108,6 +109,19 @@ class Retargeter:
         self.smooth_sqrt = np.sqrt(smooth)
         # Non-adjacent finger centreline proxies, kept separate from true mesh collision.
         self.clearance_pairs = np.array([(a, b) for a in range(15) for b in range(a+1, 15) if a//3 != b//3])
+        self.range = range_profile
+        if range_profile is not None:
+            if range_profile.hand_side != hand_side:
+                raise ValueError("Range profile hand side does not match the robot model")
+            check_model(range_profile.meta.get("source", {}), robot)
+            names = robot.joint_names
+            stem = {"pinky": "little"}
+            self.thumb_joints = np.array([names.index(f"{hand_side}_thumb_{j}_joint") for j in THUMB_JOINTS])
+            self.mpr_joints = np.array([names.index(f"{hand_side}_{stem.get(f, f)}_MPR_joint") for f in FOUR])
+            self.thumb_tip_id = index["thumb_tip"]
+            self.range_blend = np.zeros(4)
+            self.thumb_open = 0.
+            self.open_progress = 0.
 
     def targets(self, message):
         features = self.calibration.features(message)
@@ -131,7 +145,10 @@ class Retargeter:
         features["pair_target"] = direction * target_d[:, None]
         features["pair_weights"] = c.pair_weight + (c.pinch_weight-c.pair_weight)*blend
         features["pinch_blend"] = blend
-        features["thumb_web_bias_deg"] = self._open_thumb_web(features["directions_world"], blend)
+        if self.range is not None:
+            self._range_targets(features, message)
+        # Apply the web bias after the fan adjustment, using the active pinch gate.
+        features["thumb_web_bias_deg"] = self._open_thumb_web(features["directions_world"], features["pinch_blend"])
         features["reach_target"] = np.sum(features["directions_world"]*self.lengths[:, :, None], axis=1)
         return features
 
@@ -158,6 +175,63 @@ class Retargeter:
                          + np.outer(v @ k, k)*(1-np.cos(angle)))
         return float(np.rad2deg(angle))
 
+    def _range_targets(self, features, message):
+        """Operator range calibration: pinch closing, finger fan and thumb tip targets."""
+        profile, w, c = self.range, self.range.weights, self.config
+        d = features["tip_distances"]
+        u = np.clip((profile.pinch_enter_m+w.pinch_band_m-d)/w.pinch_band_m, 0., 1.)
+        # Rate-limit the blend so a fast approach does not snap the finger shut.
+        blend = np.clip(u*u*(3-2*u), self.range_blend-w.pinch_rate, self.range_blend+w.pinch_rate)
+        self.range_blend = blend
+        # Pair direction from the base target; its length is never zero.
+        direction = features["pair_target"]/np.linalg.norm(features["pair_target"], axis=1)[:, None]
+        features["pair_target"] = direction*((1-blend)*d*self.scale + blend*w.pinch_gap_m)[:, None]
+        features["pair_weights"] = c.pair_weight + (w.pinch-c.pair_weight)*blend
+        features["pinch_blend"] = blend
+        # Finger fan: the operator's spread about their own fan centre, scaled
+        # onto the Revo3 fan. A pinching finger is left to the pinch terms.
+        directions = features["directions"]
+        spread, _ = fan_spread(directions)
+        angle, planar = finger_angles(directions)
+        limit = np.deg2rad(w.spread_limit_deg)
+        target = profile.spread_robot_rad + profile.spread_gain*(spread-profile.spread_human_rad)
+        delta = np.clip(target-angle, -limit, limit)*planar*(1-blend)
+        cos, sin = np.cos(delta)[:, None], np.sin(delta)[:, None]
+        rotated = directions.copy()
+        x, y = directions[1:, :, 0], directions[1:, :, 1]
+        rotated[1:, :, 0], rotated[1:, :, 1] = x*cos + y*sin, y*cos - x*sin
+        features["directions"] = rotated
+        features["directions_world"] = rotated @ self.robot.palm_basis.T
+        # While pinching, the finger keeps the reference abduction and follows
+        # the operator's own sideways movement from the calibrated pinch.
+        follow = np.clip(spread-profile.pinch_spread_rad, -limit, limit)
+        features["pinch_mpr_target"] = profile.pinch_mpr_rad - follow  # May3 +MPR points away from the thumb
+        palm_tip = profile.thumb_target(features["chain"][0, 3], blend)
+        features["thumb_tip_target"] = self.robot.palm_origin + self.robot.palm_basis @ palm_tip
+        # Open thumb, far from every finger: the tip map is fitted on closed and
+        # pinch gestures only, so the thumb joints follow the open-thumb range
+        # map instead (full open hand -> big C by the operator's thumb spread).
+        # Rate-limited like the pinch blend: the two thumb postures differ a lot.
+        u = np.clip((thumb_clearance(features["chain"])-w.thumb_open_from_m)
+                    / (w.thumb_open_to_m-w.thumb_open_from_m), 0., 1.)
+        self.thumb_open = float(np.clip(u*u*(3-2*u), self.thumb_open-w.thumb_open_rate,
+                                        self.thumb_open+w.thumb_open_rate))
+        features["thumb_open"] = self.thumb_open
+        if profile.open_thumb is not None:
+            spread = thumb_spread_deg(message)
+            if spread is not None:  # a frame without ergonomics keeps the last value
+                self.open_progress = profile.open_thumb.progress(spread)
+            features["thumb_open_progress"] = self.open_progress
+            features["thumb_open_target"] = np.clip(profile.open_thumb.target(self.open_progress),
+                                                    self.lower[self.thumb_joints], self.upper[self.thumb_joints])
+        if profile.pinch_thumb_rad is not None:
+            # Pinching: the tip target fixes only the tip; the reference pinch
+            # fixes how the thumb gets there (CMR stays up, MCP off its limit).
+            total = blend.sum()
+            features["pinch_thumb_target"] = (blend @ profile.pinch_thumb_rad/total if total > 1e-9
+                                              else profile.pinch_thumb_rad[0])
+            features["pinch_thumb_weight"] = float(blend.max())
+
     def evaluate(self, q, target, previous):
         points, jac = self.robot.points(q, jacobian=True)
         chain, cj = points[self.chain_ids], jac[self.chain_ids]
@@ -167,12 +241,21 @@ class Retargeter:
         dirs, dj = segments/self.lengths[:, :, None], sj/self.lengths[:, :, None, None]
         c = self.config
         direction_w = np.sqrt(c.direction_weight*np.array([1., .8, .55]))[None, :, None]
+        if self.range is not None:
+            w, blend = self.range.weights, target["pinch_blend"]
+            # The thumb is placed by its tip target (or, open, by its joint
+            # targets); the pinching finger by the pair.
+            release = 1.-w.pinch_release*blend
+            thumb_open = target["thumb_open"]
+            direction_w = direction_w*np.sqrt(np.r_[w.thumb_direction, release])[:, None, None]
         residuals = [((dirs-target["directions_world"])*direction_w).ravel()]
         jacobians = [(dj*direction_w[..., None]).reshape(-1, len(q))]
         total_length = self.lengths.sum(axis=1)
         reach = chain[:, -1]-chain[:, 0]
         rj = cj[:, -1]-cj[:, 0]
         reach_w = np.sqrt(c.reach_weight)/total_length[:, None]
+        if self.range is not None:
+            reach_w = reach_w*np.sqrt(np.r_[0., release])[:, None]
         residuals.append(((reach-target["reach_target"])*reach_w).ravel())
         jacobians.append((rj*reach_w[..., None]).reshape(-1, len(q)))
         pair = chain[0, -1]-chain[1:, -1]
@@ -189,6 +272,11 @@ class Retargeter:
         distance = np.linalg.norm(delta, axis=1)
         # 6 mm around distal cap sites; 12 mm for interior centreline samples.
         minimum = np.where((a % 3 == 2) & (b % 3 == 2), .006, .012)
+        if self.range is not None:
+            # Thumb tip against each finger tip may close to contact while pinching.
+            tips = (a == 2) & (b % 3 == 2)
+            closing = blend[b[tips]//3-1]
+            minimum[tips] = (1-closing)*minimum[tips] + closing*w.pinch_clearance_m
         active = distance < minimum
         cw = np.sqrt(c.clearance_weight)/.02
         residuals.append(np.maximum(0., minimum-distance)*cw)
@@ -196,6 +284,25 @@ class Retargeter:
         jacobians.append(djc*active[:, None])
         residuals.extend([self.smooth_sqrt*(q-previous), np.sqrt(c.posture_weight)*q])
         jacobians.extend([np.diag(self.smooth_sqrt), np.eye(len(q))*np.sqrt(c.posture_weight)])
+        if self.range is not None:
+            tip_w = np.sqrt(w.thumb_tip*(1.-thumb_open))/.08
+            residuals.append((points[self.thumb_tip_id]-target["thumb_tip_target"])*tip_w)
+            jacobians.append(jac[self.thumb_tip_id]*tip_w)
+            identity = np.eye(len(q))
+            smooth = np.sqrt(w.thumb_smooth)
+            residuals.append(smooth*(q[self.thumb_joints]-previous[self.thumb_joints]))
+            jacobians.append(smooth*identity[self.thumb_joints])
+            spread_w = np.sqrt(w.pinch_spread*blend)
+            residuals.append(spread_w*(q[self.mpr_joints]-target["pinch_mpr_target"]))
+            jacobians.append(spread_w[:, None]*identity[self.mpr_joints])
+            if "thumb_open_target" in target:
+                pose_w = np.sqrt(w.thumb_open_pose*thumb_open)
+                residuals.append(pose_w*(q[self.thumb_joints]-target["thumb_open_target"]))
+                jacobians.append(pose_w*identity[self.thumb_joints])
+            if "pinch_thumb_target" in target:
+                pose_w = np.sqrt(w.pinch_thumb_pose*target["pinch_thumb_weight"])
+                residuals.append(pose_w*(q[self.thumb_joints]-target["pinch_thumb_target"]))
+                jacobians.append(pose_w*identity[self.thumb_joints])
         return np.concatenate(residuals), np.concatenate(jacobians)
 
     def solve(self, message):
@@ -230,7 +337,10 @@ class Retargeter:
         cos = np.clip(np.sum(directions*target["directions_world"], axis=2), -1, 1)
         pair = chain[0, -1]-chain[1:, -1]
         reach = chain[:, -1]-chain[:, 0]
-        return dict(direction_deg=np.rad2deg(np.arccos(cos)),
+        extra = {}
+        if self.range is not None:
+            extra["thumb_tip_error_mm"] = float(np.linalg.norm(points[self.thumb_tip_id]-target["thumb_tip_target"])*1000)
+        return dict(**extra, direction_deg=np.rad2deg(np.arccos(cos)),
                     pair_error_mm=np.linalg.norm(pair-target["pair_target"], axis=1)*1000,
                     robot_tip_distance_mm=np.linalg.norm(pair, axis=1)*1000,
                     human_tip_distance_mm=target["tip_distances"]*1000,

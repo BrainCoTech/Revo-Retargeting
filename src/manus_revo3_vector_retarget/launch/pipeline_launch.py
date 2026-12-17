@@ -23,7 +23,8 @@ def _launch(context):
         name = f"manus_revo3_retarget_{side}" if mode == "both" else "manus_revo3_retarget"
         actions.append(backend_process(value, side, node_name=name,
                                        profile=value(f"{side}_profile"),
-                                       glove_id=value(f"{side}_glove_id")))
+                                       glove_id=value(f"{side}_glove_id"),
+                                       range_profile=value(f"{side}_range_profile")))
     return actions
 
 
@@ -37,5 +38,9 @@ def generate_launch_description():
         DeclareLaunchArgument("right_profile", default_value=""),
         DeclareLaunchArgument("left_glove_id", default_value=""),
         DeclareLaunchArgument("right_glove_id", default_value=""),
+        DeclareLaunchArgument("left_range_profile", default_value="",
+                              description="Operator range calibration: '', 'latest' or a profile YAML or JSON path"),
+        DeclareLaunchArgument("right_range_profile", default_value="",
+                              description="Operator range calibration: '', 'latest' or a profile YAML or JSON path"),
     ]
     return LaunchDescription([*arguments, OpaqueFunction(function=_launch)])

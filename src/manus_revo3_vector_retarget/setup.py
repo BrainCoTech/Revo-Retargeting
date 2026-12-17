@@ -3,8 +3,9 @@ from setuptools import find_packages, setup
 
 package_name = "manus_revo3_vector_retarget"
 setup(
-    name=package_name, version="0.1.0",
+    name=package_name, version="1.1.0",
     packages=find_packages(exclude=["tests"]),
+    package_data={"retarget_v2": ["compare_ui/*.html", "compare_ui/*.css", "compare_ui/dist/*.js"]},
     data_files=[
         ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
         ("share/" + package_name, ["package.xml"]),

@@ -1,0 +1,14 @@
+{
+  "name": "revo3-vector-compare",
+  "private": true,
+  "scripts": {
+    "build": "esbuild viewer.js --bundle --minify --legal-comments=inline --outfile=dist/viewer.js"
+  },
+  "dependencies": {
+    "lucide": "0.468.0",
+    "three": "0.160.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

@@ -1,0 +1,149 @@
+# Revo3 reference poses for the Vector operator calibration (degrees).
+#
+# Each gesture gives the Revo3 joint angles the operator imitates. Joint keys
+# are side-free stems (thumb_CMP, index_MCP, little_MPR, ...); omitted joints
+# are 0. One set serves both hands: the same angles give palm coordinates that
+# differ only in the sign of z.
+#
+# Override in ~/.brainco/revo3_vector_calibration/reference_poses.yaml with the
+# same structure. Gesture fields are replaced key by key and "joints" is merged,
+# so an override may change a single joint. Each capture stores the poses it
+# was taken with. The open-thumb map also uses the current open-hand templates.
+#
+# May3 MPR positive points away from the thumb. Angles here are model coordinates.
+# default_v2 (2026-12-11) replaces the pad-to-tip OK gesture with four
+# tip-to-tip pinches (thumb against each finger); default_v3 shows the
+# non-pinching fingers relaxed.
+# All are inside the runtime limits with no centreline-proxy violation
+# (checked again when "retarget range capture" starts).
+schema: revo3_vector_reference_poses_v1
+set_id: may3_v1
+# Pinch contact point = midpoint of the thumb and finger "tip" sites. The URDF
+# "pad" markers are unverified (the thumb marker is ~25 mm from the tip).
+contact_site: tip
+capture_order: [relaxed, fingers_together, fingers_spread, l_shape, big_c,
+                thumb_to_pinky_base, thumb_to_palm, fist,
+                pinch_index, pinch_middle, pinch_ring, pinch_pinky]
+gestures:
+  relaxed:
+    label: G1 relaxed
+    name: G1 自然放松
+    prompt: 手自然放松，手指微弯，不用力。
+    roles: [thumb_map]
+    joints: {thumb_CMP: 30, thumb_CMR: 10, thumb_MCP: 10, thumb_PIP: 15, thumb_DIP: 15,
+             index_MCP: 15, index_PIP: 15, index_DIP: 10,
+             middle_MCP: 18, middle_PIP: 18, middle_DIP: 12,
+             ring_MCP: 20, ring_PIP: 20, ring_DIP: 14,
+             little_MCP: 22, little_PIP: 22, little_DIP: 15}
+  fingers_together:
+    label: G2 fingers together
+    name: G2 并指伸直
+    prompt: 四指伸直并拢，拇指伸直贴在食指侧面。
+    roles: [thumb_map, spread_neutral]
+    # MPR values give the smallest fingertip spacing (19.5 mm) that keeps the
+    # centreline proxy 2 mm clear. Thumb tip beside the index root.
+    joints: {thumb_CMP: 0, thumb_CMR: 81.5, thumb_MCP: 13.5, thumb_PIP: 72, thumb_DIP: 63.5,
+             index_MPR: 10, middle_MPR: 4, ring_MPR: -1, little_MPR: -8}
+  fingers_spread:
+    label: G3 fingers spread
+    name: G3 五指张开
+    prompt: 五指伸直，尽量张开。
+    roles: [thumb_map, spread_gain]
+    joints: {thumb_CMP: 5,
+             index_MPR: -15, middle_MPR: -5, ring_MPR: 7, little_MPR: 15}
+  l_shape:
+    label: G4 L shape
+    name: G4 L 手势
+    prompt: 食指伸直，中指、无名指、小指握起，拇指向侧面张到最大。
+    roles: [thumb_map]
+    joints: {thumb_CMP: 5,
+             middle_MCP: 85, middle_PIP: 85, middle_DIP: 50,
+             ring_MCP: 85, ring_PIP: 85, ring_DIP: 50,
+             little_MCP: 85, little_PIP: 85, little_DIP: 50}
+  big_c:
+    label: G5 big C
+    name: G5 大 C
+    prompt: 拇指向掌心前方张开，四指微弯，围成一个大 C，拇指和食指不接触。
+    roles: [thumb_map]
+    # CMR 60-90 keeps the thumb ready to close on a large object; only the flat open hand has CMR 0.
+    joints: {thumb_CMP: 95, thumb_CMR: 70, thumb_MCP: 5, thumb_PIP: 10, thumb_DIP: 10,
+             index_MCP: 25, index_PIP: 20, index_DIP: 10,
+             middle_MCP: 25, middle_PIP: 20, middle_DIP: 10,
+             ring_MCP: 25, ring_PIP: 20, ring_DIP: 10,
+             little_MCP: 25, little_PIP: 20, little_DIP: 10}
+  thumb_to_pinky_base:
+    label: G6 thumb to pinky base
+    name: G6 拇指对小指根
+    prompt: 四指伸直，拇指尖尽量去够小指根部的掌面。
+    roles: [thumb_map]
+    # Thumb tip ~8 mm above the palm surface near the little-finger base.
+    joints: {thumb_CMP: 101, thumb_CMR: 46, thumb_MCP: 35, thumb_PIP: 62.5, thumb_DIP: 64}
+  thumb_to_palm:
+    label: G7 thumb to palm
+    name: G7 拇指贴掌
+    prompt: 四指伸直，拇指尖压到食指根内侧的掌面。
+    roles: [thumb_map]
+    joints: {thumb_CMP: 60.5, thumb_CMR: 81.5, thumb_MCP: 30, thumb_PIP: 77, thumb_DIP: 79}
+  fist:
+    label: G8 fist
+    name: G8 握拳
+    prompt: 握拳，拇指横压在食指和中指的中节外侧。
+    roles: [thumb_map]
+    allow_contact: [index, middle]
+    joints: {thumb_CMP: 38.5, thumb_CMR: 41.5, thumb_MCP: 29.5, thumb_PIP: 62, thumb_DIP: 61.5,
+             index_MCP: 85, index_PIP: 85, index_DIP: 50,
+             middle_MCP: 85, middle_PIP: 85, middle_DIP: 50,
+             ring_MCP: 85, ring_PIP: 85, ring_DIP: 50,
+             little_MCP: 85, little_PIP: 85, little_DIP: 50}
+  # Tip pinches: the thumb tip meets each finger tip end to end. Solved by IK on
+  # both May3 models: tip sites <3 mm apart, opposing distal segments and
+  # contact about 75 mm above the palm. Only the thumb and the pinching finger matter: the other fingers
+  # are shown in the G1 relaxed curl, and capture checks and the fit ignore them.
+  pinch_index:
+    label: G9 index tip pinch
+    name: G9 拇指对食指
+    prompt: 拇指指尖和食指指尖相对轻碰，不用力；其余手指自然放松，不用管。
+    roles: [thumb_map, pinch]
+    pinch_finger: index
+    weight: 2.0
+    joints: {thumb_CMP: 73.6, thumb_CMR: 82.8, thumb_MCP: 9.9, thumb_PIP: 45.1, thumb_DIP: 63.6,
+             index_MPR: 7.3, index_MCP: 37.9, index_PIP: 65.5, index_DIP: 50.7,
+             middle_MCP: 18, middle_PIP: 18, middle_DIP: 12,
+             ring_MCP: 20, ring_PIP: 20, ring_DIP: 14,
+             little_MCP: 22, little_PIP: 22, little_DIP: 15}
+  pinch_middle:
+    label: G10 middle tip pinch
+    name: G10 拇指对中指
+    prompt: 拇指指尖和中指指尖相对轻碰，不用力；其余手指自然放松，不用管。
+    roles: [thumb_map, pinch]
+    pinch_finger: middle
+    weight: 2.0
+    joints: {thumb_CMP: 79.1, thumb_CMR: 70.5, thumb_MCP: 17.4, thumb_PIP: 44.1, thumb_DIP: 56.5,
+             middle_MPR: 15.0, middle_MCP: 42.8, middle_PIP: 65.2, middle_DIP: 50.2,
+             index_MCP: 15, index_PIP: 15, index_DIP: 10,
+             ring_MCP: 20, ring_PIP: 20, ring_DIP: 14,
+             little_MCP: 22, little_PIP: 22, little_DIP: 15}
+  pinch_ring:
+    label: G11 ring tip pinch
+    name: G11 拇指对无名指
+    prompt: 拇指指尖和无名指指尖相对轻碰，不用力；其余手指自然放松，不用管。
+    roles: [thumb_map, pinch]
+    pinch_finger: ring
+    weight: 2.0
+    joints: {thumb_CMP: 91.0, thumb_CMR: 63.3, thumb_MCP: 16.4, thumb_PIP: 42.5, thumb_DIP: 54.8,
+             ring_MPR: 13.0, ring_MCP: 43.5, ring_PIP: 65.0, ring_DIP: 49.8,
+             index_MCP: 15, index_PIP: 15, index_DIP: 10,
+             middle_MCP: 18, middle_PIP: 18, middle_DIP: 12,
+             little_MCP: 22, little_PIP: 22, little_DIP: 15}
+  pinch_pinky:
+    label: G12 pinky tip pinch
+    name: G12 拇指对小指
+    prompt: 拇指指尖和小指指尖相对轻碰，不用力；其余手指自然放松，不用管。
+    roles: [thumb_map, pinch]
+    pinch_finger: pinky
+    weight: 2.0
+    joints: {thumb_CMP: 103.3, thumb_CMR: 55.4, thumb_MCP: 9.5, thumb_PIP: 39.6, thumb_DIP: 56.3,
+             little_MPR: 7.4, little_MCP: 41.3, little_PIP: 65.7, little_DIP: 50.1,
+             index_MCP: 15, index_PIP: 15, index_DIP: 10,
+             middle_MCP: 18, middle_PIP: 18, middle_DIP: 12,
+             ring_MCP: 20, ring_PIP: 20, ring_DIP: 14}

@@ -1,5 +1,6 @@
 """SDK skeleton semantics, wrist-independent palm vectors and capture validation."""
 from dataclasses import dataclass
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -158,9 +159,16 @@ def read_capture(path):
         raise ValueError("A complete real capture is required for this evaluation")
     if meta.get("coordinate_space") != "common" or meta.get("wire_profile") != "sdk":
         raise ValueError("Expected SDK common-coordinate data")
-    if hashlib.sha256((path/"raw.jsonl").read_bytes()).hexdigest() != meta["raw_sha256"]:
+    # Operator-calibration captures store the same rows gzip-compressed.
+    raw_file = meta.get("raw_file", "raw.jsonl")
+    if raw_file not in ("raw.jsonl", "raw.jsonl.gz"):
+        raise ValueError("raw_file must be raw.jsonl or raw.jsonl.gz")
+    data = (path/raw_file).read_bytes()
+    if hashlib.sha256(data).hexdigest() != meta["raw_sha256"]:
         raise ValueError("Raw capture checksum mismatch")
-    rows = [json.loads(line) for line in (path/"raw.jsonl").read_text().splitlines()]
+    if raw_file.endswith(".gz"):
+        data = gzip.decompress(data)
+    rows = [json.loads(line) for line in data.decode().splitlines() if line.strip()]
     times = np.array([r["t"] for r in rows])
     if not len(rows) or len(rows) != meta["frames"] or not np.isfinite(times).all() or np.any(np.diff(times) <= 0):
         raise ValueError("Invalid frame count or timestamps")

@@ -246,7 +246,9 @@ def test_vector_reuses_driver_and_manus_and_preserves_quoted_paths(sandbox):
     env.update(START_REVO3_DRIVER='0', START_MANUS_PUBLISHER='0')
     profile = root / "right profile's $(not-a-command).yaml"
     profile.write_text('{}')
-    records = launch(sandbox, ['right', 'retarget_backend:=vector', f'right_profile:={profile}'], 1)
+    records = launch(sandbox, ['right', 'retarget_backend:=vector', f'right_profile:={profile}',
+                               f'right_range_profile:={profile}'], 1)
+    assert f'right_range_profile:={profile}' in records[0]
     assert f'right_profile:={profile}' in records[0]
     assert 'launch_manus_publisher:=false' in records[0]
 

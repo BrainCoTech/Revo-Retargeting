@@ -23,7 +23,7 @@ def backend_arguments():
     ]
 
 
-def backend_process(value, side, *, namespace="", profile="", glove_id="", node_name=None):
+def backend_process(value, side, *, namespace="", profile="", glove_id="", node_name=None, range_profile=""):
     from ament_index_python.packages import get_package_prefix
     from launch.actions import ExecuteProcess
 
@@ -46,7 +46,7 @@ def backend_process(value, side, *, namespace="", profile="", glove_id="", node_
         command.extend(["--node-name", node_name])
     if value("interpolate") == "true":
         command.append("--interpolate")
-    options = {"profile": profile, "glove_id": glove_id,
+    options = {"profile": profile, "glove_id": glove_id, "range_profile": range_profile,
                **{key: value(key) for key in ("cache_dir", "max_velocity_rad_s", "max_acceleration_rad_s2", "thumb_offset_deg",
                                          "thumb_web_bias_deg", "thumb_base_smooth_weight")}}
     for key, option in options.items():

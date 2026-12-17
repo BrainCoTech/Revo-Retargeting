@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>manus_revo3_vector_retarget</name>
-  <version>0.1.0</version>
+  <version>1.1.0</version>
   <description>MANUS to Revo3 vector-based retargeting.</description>
   <maintainer email="1131359622@qq.com">1Jimmy-Chen</maintainer>
   <license>Proprietary</license>

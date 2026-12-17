@@ -18,7 +18,8 @@ def _launch(context):
             name="manus_data_publisher", parameters=[{"publish_rate_hz": 60.0}],
             output="screen")]
     actions.append(backend_process(value, hand_side, namespace=value("namespace"),
-                                   profile=value("profile"), glove_id=value("glove_id")))
+                                   profile=value("profile"), glove_id=value("glove_id"),
+                                   range_profile=value("range_profile")))
     return actions
 
 
@@ -29,5 +30,7 @@ def generate_launch_description():
         DeclareLaunchArgument("glove_id", default_value=""),
         DeclareLaunchArgument("namespace", default_value=""),
         DeclareLaunchArgument("profile", default_value=""),
+        DeclareLaunchArgument("range_profile", default_value="",
+                              description="Operator range calibration: '', 'latest' or a profile YAML or JSON path"),
     ]
     return LaunchDescription([*arguments, OpaqueFunction(function=_launch)])

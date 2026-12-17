@@ -19,7 +19,8 @@ class LiveController:
     A calibrated session starts in READY and needs resume(). All stops latch.
     """
 
-    def __init__(self, robot, calibration_frames=120, timeout=.25, normal_sign=-1., config=None):
+    def __init__(self, robot, calibration_frames=120, timeout=.25, normal_sign=-1., config=None,
+                 range_profile=None):
         if not isinstance(calibration_frames, int) or calibration_frames < 30:
             raise ValueError("calibration_frames must be an integer >=30")
         if not math.isfinite(timeout) or timeout <= 0:
@@ -30,6 +31,7 @@ class LiveController:
         self.hand_side = normalize_hand_side(getattr(robot, "hand_side", "right"))
         self.timeout, self.normal_sign = timeout, normal_sign
         self.config = config or SolverConfig()
+        self.range_profile = range_profile
         initial = np.clip(np.zeros(len(robot.joint_names)), robot.lower, robot.upper)
         self.guard = MotionGuard(robot.lower, robot.upper, self.config.velocity_limit,
                                  self.config.acceleration_limit, initial_q=initial)
@@ -118,7 +120,8 @@ class LiveController:
                 if len(self._calibration) >= self.required_frames:
                     calibration = Calibration.from_frames(self._calibration, self.normal_sign,
                                                           self.hand_side)
-                    self.solver = Retargeter(self.robot, calibration, self.config)
+                    self.solver = Retargeter(self.robot, calibration, self.config,
+                                             range_profile=self.range_profile)
                     # Keep the optimizer's interior numerical seed. Seeding TRF
                     # from the zero paused reference can make its initial trust
                     # region tiny and trigger ftol before it moves meaningfully.
