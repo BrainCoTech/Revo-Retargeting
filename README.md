@@ -1,5 +1,7 @@
 # Revo Retargeting
 
+Revo3 Vector versions: [changelog](CHANGELOG.md) · [v1.1.0 calibration and implementation guide (中文)](src/manus_revo3_vector_retarget/docs/range_calibration.md).
+
 Control BrainCo Revo3 hands with MANUS gloves. This branch is `feat/manus-revo3-vector`; the quick start below uses the Vector backend and a right hand.
 
 [中文使用说明](README_CN.md) · [First-time setup (中文)](docs/vector_setup_CN.md) · [Vector reference (中文)](src/manus_revo3_vector_retarget/README.md) · [HumanDex / DV1, legacy and Revo2](docs/other_inputs_EN.md)

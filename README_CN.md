@@ -1,5 +1,7 @@
 # Revo Retargeting
 
+Revo3 Vector 版本：[版本日志](CHANGELOG.md) · [v1.1.0 个人标定与优化实现](src/manus_revo3_vector_retarget/docs/range_calibration.md)。
+
 用 MANUS 手套控制 Revo3 机器手。当前分支为 `feat/manus-revo3-vector`，下面按 **Vector 右手遥操作**说明。
 
 [English](README.md) · [首次安装](docs/vector_setup_CN.md) · [Vector 参数与原理](src/manus_revo3_vector_retarget/README.md) · [HumanDex / DV1、legacy、Revo2](docs/other_inputs_CN.md)
