@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>revohuman_dv3_description</name>
+  <version>0.1.0</version>
+  <description>RevoHuman DV3 glove URDF and meshes for encoder forward kinematics.</description>
+  <maintainer email="1131359622@qq.com">1Jimmy-Chen</maintainer>
+  <license>Proprietary</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

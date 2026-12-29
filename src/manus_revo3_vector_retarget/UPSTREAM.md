@@ -30,3 +30,25 @@ Local integration:
 
 The driver submodule and its existing local CMake modification are not part of
 this import. Software tests do not establish physical calibration or hand performance.
+
+## RevoHuman MuJoCo live input
+
+Selectively ported from `1Jimmy-Chen/manus-revo3-vector-retargeting`, branch
+`teleop-service`, commit `a59f18983f60fadd56c57d81215e477868afd68b`:
+glove forward kinematics, SDK/replay input, four-finger open-hand zero and
+explicit start-point loading, plus applicable input/model/start-point tests.
+
+Adaptations use this package's `hand_side` / `normalize_hand_side` interfaces,
+existing ROS-independent message buffer, May3 models and ament resource lookup.
+Malformed frames are rejected before they can corrupt held encoder values;
+rejected frames do not refresh input time. CLI normal signs are enforced per
+source. The two May3 hands are tested independently, since their CAD models
+are not exact mirrors. Test recordings are synthesized in temporary directories.
+
+Intentionally omitted: RevoHuman hardware output and hardware defaults,
+`glove_view`, One Euro `smoothing`, recording tools/data, personal start points
+and automatic default-zero loading, the `no-safety-guards` changes, and the
+`official` bf114a1 robot model. Existing solver objectives, hardware safety,
+calibration session, configuration, drivers and submodules remain unchanged.
+Only an explicit `--revohuman-start-point` loads a saved zero. Model assets are
+provided by the separate `revohuman_dv3_description` package.

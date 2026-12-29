@@ -95,6 +95,58 @@ ros2 service call /manus_revo3_retarget_left/enable_retarget std_srvs/srv/SetBoo
 ros2 service call /manus_revo3_retarget_right/enable_retarget std_srvs/srv/SetBool '{data: true}'
 ```
 
+## RevoHuman 手套：仅 MuJoCo live
+
+本次 RevoHuman 输入仅支持 `live` 仿真，不支持 `hardware`、真机输出或
+`teleop.sh` 的 Vector 真机路径。默认输入仍为 MANUS。
+
+在已安装本包数值依赖的 Python 环境中，从仓库根目录运行：
+
+```bash
+PYTHONPATH=src/manus_revo3_vector_retarget OPENBLAS_NUM_THREADS=1 \
+  python -m retarget_v2.cli live --input revohuman --hand-side right
+```
+
+连接手套时才需要当前环境可导入 `revohuman` SDK。默认按手侧发现手套；可用
+`--revohuman-port <串口>` 指定端口，或 `--revohuman-set <集合名>` 选择 SDK
+登记的集合。左手使用 `--hand-side left`，机器人模型始终使用对应侧 May3。
+本模式不需要 ROS。已安装入口也可执行 `retarget live --input revohuman`。
+
+无手套时，可以读取 SDK 广播格式的 JSONL 或 JSONL.GZ 文件，按录制时间回放：
+
+```bash
+PYTHONPATH=src/manus_revo3_vector_retarget OPENBLAS_NUM_THREADS=1 \
+  python -m retarget_v2.cli live --input revohuman --hand-side left \
+  --revohuman-replay path/to/raw.jsonl --revohuman-loop
+```
+
+Replay 不需要 SDK 或 ROS。文件需含 `hello` 的手侧关节表（`index`、`name`）和
+同侧 `glove` 帧（`hand`、21 项 `deg`、有效位掩码 `valid`）；每行外层为
+`{"mono_ns": ..., "msg": {...}}`。本包不提供录制功能或附带个人录制。
+
+模型默认使用 [DV3 模型包](../brainco_description/revohuman_dv3_description/README.md)，
+不可混用 SDK 0.1.1 附带的 DV1 模型。查找顺序为 `--revohuman-description <目录>`、
+`REVOHUMAN_GLOVE_DESCRIPTION`、源码树模型包、ament share 目录。
+安装构建时需包含 `revohuman_dv3_description`。
+RevoHuman 的 `normal_sign` 为 `+1`，MANUS 为 `-1`；live 显式传入冲突值会报错。
+
+标定与零点：
+
+- 启动时保持手张开且静止。默认先用连续 100 帧给四指 MCP/PIP/DIP 取零点，
+  峰峰变化不得超过 4°，中位数离伸直不得超过 40°；之后进行原有骨长标定。
+  拇指与四指 MPR 不归零。`--no-revohuman-zero-fingers` 可关闭取零点。
+- Space 开始、暂停或恢复；R 重新标定并重新取四指零点；Q 退出。
+  重标定完成后仍需 Space 启动。
+- 默认不加载任何零点文件。仅显式传 `--revohuman-start-point <文件.json>` 时加载
+  固定零点；此时 R 只重新标定求解器，保留固定零点。文件需含 `side`（`left`
+  或 `right`）及 `zero_offsets_deg`，后者必须恰好包含该侧四指 MCP/PIP/DIP 的
+  12 个完整关节名及有限角度偏移（度，绝对值不超过 40）。不能与关闭取零点组合。
+- 默认任何编码器无效都会拒绝整帧，拒绝的帧不会刷新输入新鲜度。
+  只有显式 `--revohuman-tolerate-invalid little` 等参数才允许对应手指的无效编码器
+  保持上次有效角度（无历史时为 0）。对已允许的小指，默认 MCP/PIP/DIP 借用有效
+  无名指角度；MPR 保持旧值。`--no-revohuman-little-from-ring` 关闭借用。
+  取零期间失效过的编码器没有自己的零点，恢复后仍继续使用替代角度；按 R 重新取零后才恢复自身读数。
+
 ## 首次准备与构建
 
 系统依赖、SDK、驱动版本、Python 环境和完整构建步骤见

@@ -181,14 +181,15 @@ def main():
     p.add_argument("--time", type=float, default=55.)
     p = commands.add_parser("simulate")
     p.add_argument("run", type=Path)
-    p = commands.add_parser("live", help="Subscribe to the selected MANUS hand and drive MuJoCo only")
+    p = commands.add_parser("live", help="Read the selected glove hand and drive MuJoCo only")
     p.add_argument("--hand-side", choices=("left", "right"), default="right")
     p.add_argument("--model", choices=("may3",), default="may3")
     p.add_argument("--domain", type=int, default=None, help="Override ROS_DOMAIN_ID; otherwise inherit the ROS environment")
     p.add_argument("--glove-id", type=int)
     p.add_argument("--calibration-frames", type=int, default=120)
     p.add_argument("--timeout", type=float, default=.25)
-    p.add_argument("--normal-sign", type=float, choices=(-1., 1.), default=-1.)
+    p.add_argument("--normal-sign", type=float, choices=(-1., 1.), default=None,
+                   help="Palm normal: -1 for MANUS, +1 for RevoHuman; conflicting values are rejected")
     p.add_argument("--headless", action="store_true")
     p.add_argument("--auto-start", action="store_true", help="Start after initial calibration; never auto-resume a stop")
     p.add_argument("--thumb-web-bias-deg", type=float, default=None,
@@ -197,6 +198,24 @@ def main():
     p.add_argument("--thumb-base-smooth-weight", type=float, default=None,
                    help="Frame-to-frame smoothing weight for thumb CMP/CMR/MCP only (use with a web bias). "
                         "0..10; default $REVO3_THUMB_BASE_SMOOTH or 0 (= other joints)")
+    p.add_argument("--input", choices=("manus", "revohuman"), default="manus",
+                   help="Glove source; revohuman builds the skeleton from encoder angles by glove FK")
+    p.add_argument("--revohuman-description", type=Path,
+                   help="Glove model folder (urdf/ + meshes/); default $REVOHUMAN_GLOVE_DESCRIPTION, "
+                        "else the bundled DV3 model src/brainco_description/revohuman_dv3_description or its ament share")
+    p.add_argument("--revohuman-replay", type=Path, help="Replay a revohuman raw.jsonl instead of opening the glove")
+    p.add_argument("--revohuman-loop", action="store_true", help="Loop the replay")
+    p.add_argument("--revohuman-port", help="Glove serial port (default: SDK discovery)")
+    p.add_argument("--revohuman-set", help="Glove set name from the SDK registry")
+    p.add_argument("--revohuman-little-from-ring", action=argparse.BooleanOptionalAction, default=True,
+                   help="When tolerated little-finger encoders are invalid, copy ring MCP/PIP/DIP (default on)")
+    p.add_argument("--revohuman-zero-fingers", action=argparse.BooleanOptionalAction, default=True,
+                   help="Zero four-finger MCP/PIP/DIP from the open hand held at calibration (default on)")
+    p.add_argument("--revohuman-start-point", type=Path,
+                   help="Explicit JSON four-finger zero; skips open-hand zero and stays fixed across R")
+    p.add_argument("--revohuman-tolerate-invalid", nargs="+", default=[], metavar="FINGER",
+                   choices=("thumb", "index", "middle", "ring", "little"),
+                   help="Fingers whose invalid encoders are tolerated: held at last valid angle (0 if none)")
     p = commands.add_parser("hardware", help="Windowless service-controlled Revo3 ROS output (real or driver mock)")
     p.add_argument("--hand-side", choices=("left", "right"), default="right")
     p.add_argument("--model", choices=("may3",), default="may3")
@@ -256,6 +275,10 @@ def main():
         from .hardware import hardware
         hardware(args)
     elif args.command == "live":
+        expected_sign = 1. if args.input == "revohuman" else -1.
+        if args.normal_sign is not None and args.normal_sign != expected_sign:
+            parser.error(f"--input {args.input} requires --normal-sign {expected_sign:+g}")
+        args.normal_sign = expected_sign
         if ((args.domain is not None and not 0 <= args.domain <= 232) or args.calibration_frames < 30
                 or not np.isfinite(args.timeout) or args.timeout <= 0):
             parser.error("live requires domain 0..232, calibration-frames >=30, timeout >0")

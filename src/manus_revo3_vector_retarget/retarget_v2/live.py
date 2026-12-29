@@ -1,4 +1,4 @@
-"""MANUS subscription -> independent optimizer -> live MuJoCo servo viewer."""
+"""Glove input -> independent optimizer -> live MuJoCo servo viewer."""
 from contextlib import ExitStack, nullcontext
 from queue import Empty, SimpleQueue
 import sys
@@ -12,10 +12,14 @@ from .ros_input import ManusSubscriber
 
 def live(args):
     hand_side = getattr(args, "hand_side", "right")
+    revohuman = getattr(args, "input", "manus") == "revohuman"
+    label = "REVOHUMAN" if revohuman else "MANUS"
+    pose_hint = "open and still" if revohuman else "comfortable and steady"
     controls = SimpleQueue()
     domain_label = args.domain if args.domain is not None else "ROS environment"
-    print(f"MANUS {hand_side.upper()} -> MUJOCO LIVE | domain={domain_label}", flush=True)
-    print(f"Keep your {hand_side} hand comfortable and steady for calibration. Space: start/pause/resume; R: recalibrate; Q: exit.", flush=True)
+    origin_label = (f"replay={args.revohuman_replay}" if args.revohuman_replay else "SDK glove") if revohuman else f"domain={domain_label}"
+    print(f"{label} {hand_side.upper()} -> MUJOCO LIVE | {origin_label}", flush=True)
+    print(f"Keep your {hand_side} hand {pose_hint} for calibration. Space: start/pause/resume; R: recalibrate; Q: exit.", flush=True)
     print("Simulation only, contacts disabled.", flush=True)
 
     def key_callback(key):
@@ -30,9 +34,15 @@ def live(args):
             thumb_web_bias_deg=getattr(args, "thumb_web_bias_deg", 0.) or 0.,
             thumb_base_smooth_weight=getattr(args, "thumb_base_smooth_weight", 0.) or 0.))
         stack.callback(controller.close)
-        source = stack.enter_context(ManusSubscriber(None, args.glove_id, args.domain,
-                                                     hand_side=hand_side))
-        print("MANUS inputs: " + ", ".join(source.topics), flush=True)
+        if revohuman:
+            from .revohuman_input import open_subscriber, zero_hint
+            source = stack.enter_context(open_subscriber(args))
+            print(f"REVOHUMAN input: {source.status()['source']}; R re-takes the open-hand zero "
+                  "unless a fixed start point was loaded.", flush=True)
+        else:
+            source = stack.enter_context(ManusSubscriber(None, args.glove_id, args.domain,
+                                                         hand_side=hand_side))
+            print("MANUS inputs: " + ", ".join(source.topics), flush=True)
         handle = None
         if not args.headless:
             import mujoco
@@ -51,6 +61,7 @@ def live(args):
         started = last_tick = time.monotonic()
         last_render = 0.
         previous_state = None
+        last_zero_hint = 0.
         sequence = -1
         auto_start_used = not args.auto_start
         quitting = False
@@ -82,13 +93,19 @@ def live(args):
                         elif not controller.resume(now):
                             print("Start refused: wait for calibration, fresh valid input and completed braking.", flush=True)
                     elif key in (82, 114):
+                        if revohuman:
+                            source.rezero()
                         controller.request_calibration()
                         auto_start_used = True
-                        print(f"Recalibration requested. Keep the {hand_side} hand comfortable and steady; Space starts after READY.", flush=True)
+                        print(f"Recalibration requested. Keep the {hand_side} hand {pose_hint}; Space starts after READY.", flush=True)
                     elif key in (81, 113):
                         quitting = True
                 current = controller.status(now)
                 receiver = source.status()
+                hint = zero_hint(receiver) if revohuman else None
+                if hint and now-last_zero_hint >= 3.:
+                    print(hint, flush=True)
+                    last_zero_hint = now
                 if receiver.get("thread_error"):
                     controller.stop("subscriber_error")
                     raise RuntimeError(receiver["thread_error"])
@@ -104,18 +121,21 @@ def live(args):
                     age = "--" if current["input_age_s"] is None else f"{current['input_age_s']*1000:.0f} ms"
                     solve = current["solve"]
                     timing = "--" if solve is None else f"{solve['solve_ms']:.1f} ms"
-                    title = (f"LIVE MANUS -> REVO3 {hand_side.upper()} ({robot.model_version}) | {current['state'].upper()}\n"
-                             f"domain {domain_label}  {', '.join(source.topics)}  glove {current['glove_id']}\n"
+                    input_label = receiver["source"] if revohuman else f"domain {domain_label}  {', '.join(source.topics)}"
+                    title = (f"LIVE {label} -> REVO3 {hand_side.upper()} ({robot.model_version}) | {current['state'].upper()}\n"
+                             f"{input_label}  glove {current['glove_id']}\n"
                              f"calibration {current['calibration_count']}/{args.calibration_frames}"
                              f"  input age {age}  solve {timing}")
                     detail = ("Space: start / pause / resume   R: recalibrate   Q: exit\n"
                               "BLUE simulated hand   ORANGE target | SIMULATION ONLY, CONTACTS OFF")
                     if current["state"] in ("waiting", "calibrating"):
-                        detail = f"Keep {hand_side} hand comfortable and steady; waiting for valid SDK skeleton.\n"+detail
+                        detail = f"Keep {hand_side} hand {pose_hint}; waiting for valid {label} skeleton.\n"+detail
                     elif current["state"] in ("ready", "hold"):
                         detail = f"{current['stop_reason'] or ''} | Press Space with fresh input to start.\n"+detail
                     if current["last_error"] or receiver.get("last_error"):
                         detail = str(current["last_error"] or receiver["last_error"])+"\n"+detail
+                    if hint:
+                        detail = hint+"\n"+detail
                     with handle.lock():
                         handle.user_scn.ngeom = 0
                         if controller.target_chain is not None:
