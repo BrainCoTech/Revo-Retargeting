@@ -11,6 +11,7 @@
   <exec_depend>manus_ros2_msgs</exec_depend>
   <exec_depend>revo3_mit_controller_msgs</exec_depend>
   <exec_depend>revo3_description</exec_depend>
+  <exec_depend>revohuman_dv3_description</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>std_srvs</exec_depend>
