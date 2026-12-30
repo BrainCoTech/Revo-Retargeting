@@ -24,7 +24,7 @@ case ${1:-} in
             cp "$store/$file" "$tmp/$file"
         else
             curl -fL --retry 3 -o "$tmp/$file" \
-                "https://github.com/BrainCoTech/Revo-Retargeting/releases/download/$release/$file"
+                "https://revo-public.oss-cn-hangzhou.aliyuncs.com/phoebe/$file"
         fi
         verify "$tmp/$file"
         unzip -q "$tmp/$file" -d "$tmp"
