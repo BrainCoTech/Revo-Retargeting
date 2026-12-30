@@ -2,7 +2,32 @@
 
 BrainCo Revo 灵巧手的手套遥操作与动作重定向工作空间。
 
-`main` 分支只作为项目入口：放项目说明、示例视频和分支导航。真正可编译、可运行的 ROS 2 Humble 工作空间在对应硬件分支里维护。
+**Revo3 + MANUS 用户**可在本页安装图形操作台，无需切换分支或编译 ROS 工作空间。开发者和 Revo2 用户请看[源码分支](#选择分支)。
+
+## Revo3 遥操作上位机
+
+[下载与版本列表](https://github.com/BrainCoTech/Revo-Retargeting/releases) · [安装、设备配置和常见问题](operator-console/README.md) · [本地安装（不用 Docker）](operator-console/README.md#本地安装)
+
+适用版本：**BC_Revo3_T-O_0.1.0**（软件包 0.2.7，上位机 v0.0.4）。支持左手、右手和双手，提供 3D 查看、骨长标定和个人活动范围标定。以下命令适用于 Ubuntu 22.04 x86_64 桌面，需已安装 Docker Engine，当前用户可运行 Docker。
+
+```bash
+sudo apt update
+sudo apt install -y git curl xauth
+git clone --depth 1 --branch main https://github.com/BrainCoTech/Revo-Retargeting.git
+cd Revo-Retargeting/operator-console
+
+# 从 Releases 获取并校验指定版本；已有交付包时改用下一行的命令
+bash console.sh prepare
+# bash console.sh prepare ~/Downloads/BC_Revo3_T-O_0.1.0.deb
+
+docker build -t revo3-console:0.1.0 .
+bash console.sh docker check
+bash console.sh docker gui
+```
+
+若 Releases 尚未列出该版本，请使用交付的同版 .deb。自检无需接入设备，输出 **PASS** 表示窗口、左右手模型、模拟关节反馈和重定向服务可用。日常打开界面只需最后一条命令。
+
+**连接真机前请先完成[串口配置与手套标定](operator-console/README.md#连接设备)。** 点击“启动遥操作”后，标定和反馈就绪时会自动使能，请提前清空运动范围。暂停遥操不会切断电源。
 
 ## 示例视频
 

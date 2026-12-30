@@ -2,3 +2,8 @@ build/
 install/
 log/
 dist/
+
+# Release assets stay outside the source tree.
+*.deb
+*.deb.sha256
+BC_Revo3_T-O_*.zip*
