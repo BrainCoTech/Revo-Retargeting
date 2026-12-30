@@ -123,9 +123,7 @@ def _create_actions(context: LaunchContext, *args, **kwargs):
     if hand_mode == "both" and not use_namespace:
         raise RuntimeError("hand_mode:=both requires use_namespace:=true")
 
-    driver_share = get_package_share_directory("revo2_driver")
     retarget_share = get_package_share_directory("revo2_hand_retarget")
-    driver_launch = os.path.join(driver_share, "launch", "revo2_system.launch.py")
     retarget_launch = os.path.join(retarget_share, "launch", "pipeline_launch.py")
     plot_script = os.path.join(retarget_share, "tools", "revo2_retarget_plot.py")
 
@@ -140,6 +138,8 @@ def _create_actions(context: LaunchContext, *args, **kwargs):
     ]
 
     if launch_driver:
+        driver_share = get_package_share_directory("revo2_driver")
+        driver_launch = os.path.join(driver_share, "launch", "revo2_system.launch.py")
         for side in sides:
             protocol_config = LaunchConfiguration(f"{side}_protocol_config_file").perform(context)
             actions.append(

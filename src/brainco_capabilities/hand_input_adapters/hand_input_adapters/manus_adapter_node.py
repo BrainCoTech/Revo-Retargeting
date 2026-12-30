@@ -9,6 +9,7 @@ from manus_ros2_msgs.msg import ManusGlove
 import rclpy
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
+from rclpy.parameter import Parameter
 
 from .common import (
     append_joint,
@@ -36,6 +37,7 @@ class ManusHandAdapter(Node):
     def __init__(self) -> None:
         super().__init__("manus_hand_adapter")
         self.declare_parameter("hand_mode", "right")
+        self.declare_parameter("discovery_topics", Parameter.Type.STRING_ARRAY)
         self.declare_parameter("left_input_topic", "/manus_glove_0")
         self.declare_parameter("right_input_topic", "/manus_glove_1")
         self.declare_parameter("left_output_topic", "/hand_kinematics/left")
@@ -56,16 +58,36 @@ class ManusHandAdapter(Node):
             )
             for side in self.sides
         }
-        self.input_subscriptions = [
-            self.create_subscription(
-                ManusGlove,
-                str(self.get_parameter(f"{side}_input_topic").value),
-                lambda message, expected=side: self._callback(message, expected),
-                20,
-            )
-            for side in self.sides
-        ]
+        topics = self.get_parameter_or("discovery_topics").value
+        self.glove_ids = {}
+        if topics:
+            self.input_subscriptions = [
+                self.create_subscription(ManusGlove, topic, self._discovered_frame, 20)
+                for topic in dict.fromkeys(topics)
+            ]
+        else:
+            # Custom installations can still bind one topic explicitly to each side.
+            self.input_subscriptions = [
+                self.create_subscription(
+                    ManusGlove,
+                    str(self.get_parameter(f"{side}_input_topic").value),
+                    lambda message, expected=side: self._callback(message, expected),
+                    20,
+                )
+                for side in self.sides
+            ]
         self.published = {side: 0 for side in self.sides}
+
+    def _discovered_frame(self, message: ManusGlove) -> None:
+        side = message.side.strip().lower()
+        if side not in self.sides:
+            return
+        # Never interleave two operators' hands on a single target stream.
+        if side in self.glove_ids and self.glove_ids[side] != message.glove_id:
+            self.get_logger().warning(
+                f"Ignoring second {side} glove; restart to change devices.", throttle_duration_sec=2.0)
+            return
+        self._callback(message, side)
 
     def _callback(self, message: ManusGlove, expected_side: str) -> None:
         side = str(message.side).strip().lower() or expected_side
@@ -104,6 +126,7 @@ class ManusHandAdapter(Node):
                 throttle_duration_sec=2.0,
             )
             return
+        self.glove_ids.setdefault(side, message.glove_id)
         self.output_publishers[side].publish(output)
         self.published[side] += 1
         if self.published[side] == 1:
