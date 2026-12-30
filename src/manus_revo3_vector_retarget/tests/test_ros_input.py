@@ -440,7 +440,8 @@ def test_module_does_not_import_ros_until_start(monkeypatch):
 
 
 def test_missing_ros_error_is_actionable(monkeypatch):
-    monkeypatch.setitem(sys.modules, "rclpy", None)
+    # A sibling ROS test may have already imported the submodule during collection.
+    monkeypatch.setitem(sys.modules, "rclpy.context", None)
     subscriber = ManusSubscriber()
     with pytest.raises(RuntimeError, match="Source /opt/ros/humble/setup.bash"):
         subscriber.start()

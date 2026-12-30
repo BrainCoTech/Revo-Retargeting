@@ -132,8 +132,8 @@ def test_resolve_latest_and_paths(tmp_path):
 def test_yaml_library_roundtrip_and_existing_json(tmp_path):
     profile = identity_profile(meta=dict(operator="王 一"), open_thumb=open_thumb(),
                                pinch_thumb_rad=np.ones((4, 5)) * .1)
-    original = rp.save_to_library(profile, home=tmp_path)
-    path = rp.save_to_library(profile, home=tmp_path, file_format="yaml")
+    original = rp.save_to_library(profile, home=tmp_path, file_format="json")
+    path = rp.save_to_library(profile, home=tmp_path)
     assert path.suffix == ".yaml" and path.read_text().startswith("schema:")
     assert rp.resolve("latest", "right", home=tmp_path)[0].document() == profile.document()
     assert rp.RangeProfile.load(original).document() == profile.document()

@@ -175,6 +175,8 @@ def parser():
     capture.add_argument("--poses", type=Path, help="Reference-pose override YAML; default <home>/reference_poses.yaml if present")
     capture.add_argument("--glove-id", type=int)
     capture.add_argument("--domain", type=int)
+    capture.add_argument("--start-manus", action="store_true",
+                         help="Start a MANUS publisher for this capture only; omit if one is already running")
     capture.add_argument("--rounds", type=int, default=2)
     capture.add_argument("--hold-seconds", type=float, default=1.5)
     capture.add_argument("--free-seconds", type=float, default=60.)
@@ -192,8 +194,8 @@ def parser():
     fit.add_argument("--output", type=Path, help="Write .yaml/.yml or .json here instead of the library")
     fit.add_argument("--no-latest", action="store_true", help="Store in the library without moving latest")
     for command in (capture, fit):
-        command.add_argument("--format", choices=("json", "yaml"), default="json",
-                             help="Profile format in the library (default: json)")
+        command.add_argument("--format", choices=("yaml", "json"), default=rp.DEFAULT_PROFILE_FORMAT,
+                             help="Profile format in the library (default: %(default)s)")
     show = commands.add_parser("show", help="Print a profile")
     show.add_argument("profile", help="'latest' or a profile path")
     show.add_argument("--hand-side", choices=("left", "right"), required=True)

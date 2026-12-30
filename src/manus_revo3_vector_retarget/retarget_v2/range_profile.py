@@ -543,7 +543,10 @@ def new_capture_dir(hand_side, operator, home=None):
     return candidate
 
 
-def save_to_library(profile, home=None, latest=True, file_format="json"):
+DEFAULT_PROFILE_FORMAT = "yaml"
+
+
+def save_to_library(profile, home=None, latest=True, file_format=DEFAULT_PROFILE_FORMAT):
     if file_format not in ("json", "yaml"):
         raise ValueError("Expected json or yaml")
     directory = library_dir(profile.hand_side, home)

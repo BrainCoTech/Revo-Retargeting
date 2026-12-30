@@ -6,9 +6,12 @@ blue skeleton) and the operator's hand scaled into the robot palm (orange).
 """
 from __future__ import annotations
 
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from dataclasses import asdict
+import os
+from pathlib import Path
 from queue import Empty, SimpleQueue
+import subprocess
 import sys
 import time
 
@@ -54,6 +57,30 @@ def _human_world(robot, chain_m, scale):
     return robot.palm_origin + (scale * np.asarray(chain_m)) @ robot.palm_basis.T
 
 
+@contextmanager
+def _manus_publisher(domain):
+    # Own the publisher process directly, not a ros2 CLI wrapper or an external driver.
+    from ament_index_python.packages import get_package_prefix
+
+    executable = Path(get_package_prefix("manus_ros2")) / "lib/manus_ros2/manus_data_publisher"
+    if not os.access(executable, os.X_OK):
+        raise SystemExit("Missing manus_data_publisher: install the MANUS SDK and rebuild manus_ros2.")
+    env = os.environ.copy()
+    if domain is not None:
+        env["ROS_DOMAIN_ID"] = str(domain)
+    process = subprocess.Popen([str(executable), "--ros-args", "-p", "publish_rate_hz:=60.0"], env=env)
+    try:
+        yield process
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+
+
 def run(args):
     from .hardware_profile import HardwareProfile
     from .model import RobotModel
@@ -84,6 +111,7 @@ def run(args):
         if getattr(args, "remeasure_bones", False):
             # The cache is keyed by glove, not by person; a new operator on the same glove must remeasure.
             bones.reset(force=True)
+        publisher = stack.enter_context(_manus_publisher(args.domain)) if args.start_manus else None
         source = stack.enter_context(ManusSubscriber(glove_id=args.glove_id, domain_id=args.domain,
                                                      hand_side=hand_side))
         writer = capture_io.CaptureWriter(directory, dict(
@@ -116,6 +144,9 @@ def run(args):
         last_received = None
         quit_requested = False
         while handle.is_running() and not quit_requested:
+            if publisher is not None and publisher.poll() is not None:
+                _print(f"MANUS publisher exited ({publisher.returncode}); stopping capture.")
+                break
             sample = source.latest(after_sequence=sequence)
             if sample is not None:
                 sequence = sample.sequence
@@ -267,7 +298,7 @@ def _overlay(poses, settings, bones, session, error, clock=None, waiting=False):
     return title, detail
 
 
-def fit_and_save(directory, robot, operator, name, home, file_format="json"):
+def fit_and_save(directory, robot, operator, name, home, file_format=range_profile.DEFAULT_PROFILE_FORMAT):
     from .range_cli import print_fit
     _print("拟合中 ...")
     profile = range_profile.fit(directory, robot, operator=operator, name=name)

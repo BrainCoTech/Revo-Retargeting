@@ -193,3 +193,40 @@ def test_writer_round_trip_and_compatibility_with_evaluate_reader(tmp_path):
         list(cap.iter_rows(directory))
     with pytest.raises(FileExistsError):
         cap.CaptureWriter(directory, {})
+
+
+def test_standalone_capture_options():
+    from retarget_v2.range_cli import parser
+
+    capture = ["capture", "--hand-side", "left", "--operator", "test"]
+    assert not parser().parse_args(capture).start_manus
+    options = parser().parse_args(capture + ["--start-manus", "--remeasure-bones"])
+    assert options.start_manus and options.remeasure_bones and options.format == "yaml"
+    assert parser().parse_args(["fit", "some-capture"]).format == "yaml"
+    assert parser().parse_args(capture + ["--format", "json"]).format == "json"
+
+
+def test_capture_owns_only_its_manus_process(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from retarget_v2 import range_live
+
+    monkeypatch.setitem(sys.modules, "ament_index_python.packages",
+                        SimpleNamespace(get_package_prefix=lambda package: str(tmp_path / package)))
+    start = Mock()
+    monkeypatch.setattr(range_live.subprocess, "Popen", start)
+    with pytest.raises(SystemExit, match="MANUS SDK"):
+        with range_live._manus_publisher(None):
+            pytest.fail("missing publisher")
+    start.assert_not_called()
+    executable = tmp_path / "manus_ros2/lib/manus_ros2/manus_data_publisher"
+    executable.parent.mkdir(parents=True)
+    executable.touch(mode=0o755)
+    start.return_value.poll.return_value = None
+    with pytest.raises(RuntimeError, match="viewer"):
+        with range_live._manus_publisher(11) as child:
+            assert start.call_args.args[0][0] == str(executable)
+            assert start.call_args.kwargs["env"]["ROS_DOMAIN_ID"] == "11"
+            raise RuntimeError("viewer failed")
+    child.terminate.assert_called_once()
+    child.wait.assert_called_once_with(timeout=5)
