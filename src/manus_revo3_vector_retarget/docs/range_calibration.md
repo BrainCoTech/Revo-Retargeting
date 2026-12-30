@@ -107,7 +107,7 @@ L 形与五指张开的有效读数先分手势跨轮平均，再取可用手势
 
 个人文件按左右手分开，支持 YAML/JSON。拟合写入模型来源的 URDF SHA-256；有哈希且与当前模型不符时拒绝使用，不用另一侧或不同 CAD 的数据凑合。手侧不匹配也拒绝加载。显式文件便于复现；`latest` 是按手侧解析的本地快捷入口，可能随新标定更新，不代表固定操作者。若同一副手套换人，建议显式重采骨长（`--remeasure-bones`），不要把骨长缓存当成人员身份校验。
 
-以下以完成工作空间安装、已启动 MANUS 数据源但未使能机器手为前提。左手把各处 `right` 改为 `left`：
+以下示例复用已经运行的 MANUS 数据源，不要启动真机遥操。如需采集命令自行启动和关闭发布器，加 `--start-manus`，见[独立标定流程](../../../README_CN.md#range)。默认输出 YAML，旧版 JSON 仍可加载。左手把各处 `right` 改为 `left`：
 
 ```bash
 ros2 run manus_revo3_vector_retarget retarget range capture \
@@ -122,7 +122,7 @@ ros2 run manus_revo3_vector_retarget retarget range eval /path/to/capture \
   --hand-side right --profile /path/to/right-range.yaml
 ```
 
-运行已有 Vector 遥操时，在原启动参数上增加 `right_range_profile:=/path/to/right-range.yaml`，或按手使用 `left_range_profile:=...`。独立单手 pipeline launch 使用 `range_profile:=...`。（默认留空，仍走基线目标；如需生产行为回退，也可直接检出 `v1.0.0`。）显式检查启动日志的参数来源后再沿用原来的使能流程。
+运行已有 Vector 遥操时，在原启动参数上增加 `right_range_profile:=/path/to/right-range.yaml`，或按手使用 `left_range_profile:=...`。独立单手 pipeline launch 使用 `range_profile:=...`。默认留空，仍走基线目标，无需切换分支或版本。显式检查启动日志的参数来源后再沿用原来的使能流程。
 
 ## 8. 用同一输入评估，不把更贴合等同于已验收
 

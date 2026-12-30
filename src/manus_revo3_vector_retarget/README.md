@@ -3,6 +3,8 @@
 已安装依赖并构建过工作区时，按下面两个终端启动右手。所有命令都在
 **Revo-Retargeting 仓库根目录**执行。首次使用先看后面的[首次准备与构建](#首次准备与构建)。
 
+下方是基础模式。需要个人活动范围标定时，先按[独立采集与加载](../../README_CN.md#range)生成文件，再把文件路径传给相应手侧。两种模式使用同一个 Vector 后端。
+
 ## 日常使用：启动右手
 
 先连接 MANUS 手套和 Revo3 右手，完成 MANUS SDK 自身的手套标定。
@@ -128,6 +130,7 @@ SciPy 1.10–1.15.x、MuJoCo 3.3.7–3.x。MuJoCo 用于正运动学，无窗口
 
 | 参数 | 默认值／用途 |
 | --- | --- |
+| `left_range_profile`、`right_range_profile` | 个人活动范围文件：默认不加载，可指定 YAML/JSON 路径或该侧 `latest` |
 | `left_profile`、`right_profile` | 不指定时使用对应手侧的 `config/<side>_hardware_may3.yaml` |
 | `left_glove_id`、`right_glove_id` | 不指定时按消息 `side` 选择；可指定手套 ID |
 | `cache_dir` | `$XDG_CACHE_HOME/manus_revo3_vector_retarget`；未设置 `XDG_CACHE_HOME` 时为 `~/.cache/manus_revo3_vector_retarget` |
@@ -137,7 +140,7 @@ SciPy 1.10–1.15.x、MuJoCo 3.3.7–3.x。MuJoCo 用于正运动学，无窗口
 | `interpolate` | `false`；设为 `true` 启用 200 Hz 插值和 2 秒启动缓入 |
 | `max_velocity_rad_s` | 默认使用 profile；限制 MIT 速度前馈，插值模式下也限制位置变化速度 |
 | `max_acceleration_rad_s2` | 默认使用 profile，仅在插值模式下限制加速度 |
-| `thumb_offset_deg` | 默认使用 profile 的 `thumb_direction_offset.angle_deg`（左右手 30°）；越大拇指 MCP 越低，见下文“拇指方向补偿” |
+| `thumb_offset_deg` | 基础模式使用硬件 profile 的 `thumb_direction_offset.angle_deg`（左右手 30°），加载个人文件后默认 0°；越大拇指 MCP 越低，见下文“拇指方向补偿” |
 | `thumb_web_bias_deg` | 默认 `0`（关闭，或取环境变量 `REVO3_THUMB_WEB_BIAS_DEG`）；不捏合时把虎口额外张开的角度，捏合时自动淡出，见下文“虎口偏置” |
 | `thumb_base_smooth_weight` | 默认 `0`（同其他关节，或取 `REVO3_THUMB_BASE_SMOOTH`）；拇指 CMP/CMR/MCP 的帧间平滑权重，开虎口偏置时建议 `1.0` |
 

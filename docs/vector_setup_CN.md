@@ -6,7 +6,7 @@
 ## 1. 获取代码和驱动
 
 ```bash
-git clone --branch feat/manus-revo3-vector https://github.com/BrainCoTech/Revo-Retargeting.git
+git clone --branch develop https://github.com/BrainCoTech/Revo-Retargeting.git
 cd Revo-Retargeting
 git submodule update --init --recursive
 ```
@@ -119,5 +119,5 @@ bash scripts/calibrate_manus.sh right
 ```
 
 左手换成 `left`，双手分别标定。此时不要同时运行 MANUS 采集程序。
-MANUS 手套标定完成后，按[主 README](../README_CN.md#日常使用启动标定启用)启动。
-Vector 会另外采集骨长，完成后还需显式启用输出。
+MANUS 手套标定完成后，按[主 README](../README_CN.md#revo3)启动。
+两种模式启动时都要检查骨长。需要个人活动范围标定时，先独立采集，再加载生成的文件；两种模式都需要显式启用。
