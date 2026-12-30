@@ -4,14 +4,14 @@
 
 ## 获取软件包
 
-在 [GitHub Releases](https://github.com/BrainCoTech/Revo-Retargeting/releases) 查找 **BC_Revo3_T-O_0.1.0** 下的 `operator_consolev0.2.7.deb`。不要下载 GitHub 自动生成的 Source code 压缩包代替安装包。
+下载 [BC_Revo3_T-O_0.1.0.zip](https://github.com/BrainCoTech/Revo-Retargeting/releases/download/BC_Revo3_T-O_0.1.0/BC_Revo3_T-O_0.1.0.zip)，或运行下方命令自动获取。ZIP 内含同名 Debian 安装包、README.md、versions.json 和 SHA256SUMS。请使用本页的安装步骤；包内说明适用于已有整机运行环境的工位。
 
 ```bash
 # 自动下载；已有同版缓存时直接校验
 bash console.sh prepare
 ```
 
-如果该版本尚未上架或已有离线交付包，改用 `bash console.sh prepare /实际路径/BC_Revo3_T-O_0.1.0.deb`。两种文件名对应相同内容。脚本校验固定的 SHA-256，再解压到 `~/docker_deploy/extras/operator-console/`。Docker 构建和本地依赖安装仍需联网。
+已有离线部署包时，执行 `bash console.sh prepare ~/Downloads/BC_Revo3_T-O_0.1.0.zip`，无需手动解压。脚本先校验 ZIP 的 SHA-256，再用包内的 `SHA256SUMS` 校验解压内容。部署目录为 `~/docker_deploy/extras/operator-console/`。请先安装 `curl` 和 `unzip`，Docker 构建和本地依赖安装仍需联网。
 
 > 软件包名 `brainco-robot-runtime` 与整机软件相同。请勿直接用 `dpkg -i` 覆盖整机安装。已有工位请先退出遥操，备份配置、手套标定和个人数据。
 

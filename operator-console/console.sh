@@ -3,8 +3,8 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 release=BC_Revo3_T-O_0.1.0
 image=revo3-console:0.1.0
-file=operator_consolev0.2.7.deb
-sha=188fec61caac39ab7d105de5c81b2fa27025d6d916aebb8e4b0a65819566c456
+file="$release.zip"
+sha=dd5a3165b38cf92ff871c1380cdd6ffd4c27b8ad107ed336123b2f8bd71fb68e
 store="$HOME/docker_deploy/extras/operator-console"
 base="$store/$release-runtime"
 root="$base/opt/brainco"
@@ -27,13 +27,15 @@ case ${1:-} in
                 "https://github.com/BrainCoTech/Revo-Retargeting/releases/download/$release/$file"
         fi
         verify "$tmp/$file"
+        unzip -q "$tmp/$file" -d "$tmp"
+        (cd "$tmp/$release" && sha256sum -c SHA256SUMS)
         if [[ -f $store/$file ]]; then
             verify "$store/$file"
         else
             mv "$tmp/$file" "$store/$file"
         fi
         if [[ ! -d $root ]]; then
-            dpkg-deb -x "$store/$file" "$tmp/runtime"
+            dpkg-deb -x "$tmp/$release/$release.deb" "$tmp/runtime"
             folder="$tmp/runtime/opt/brainco/$cal"
             rmdir "$folder"
             ln -s "$data/manus" "$folder"
@@ -50,7 +52,7 @@ case ${1:-} in
         "$base/venv-local/bin/python3" -m pip install -r "$here/requirements.txt"
         exit ;;
     docker|local) mode=$1; shift ;;
-    *) fail 'Usage: console.sh prepare [FILE.deb] | install-local | {docker|local} {check|gui|calibrate left|right}' ;;
+    *) fail 'Usage: console.sh prepare [FILE.zip] | install-local | {docker|local} {check|gui|calibrate left|right}' ;;
 esac
 [[ -d $root ]] || fail 'Run console.sh prepare first.'
 case ${1:-} in
