@@ -4,7 +4,7 @@
 
 ## 获取软件包
 
-下载 [BC_Revo3_T-O_0.1.0.zip](https://revo-public.oss-cn-hangzhou.aliyuncs.com/phoebe/BC_Revo3_T-O_0.1.0.zip)，或运行下方命令自动获取。ZIP 内含同名 Debian 安装包、README.md、versions.json 和 SHA256SUMS。请使用本页的安装步骤；包内说明适用于已有整机运行环境的工位。
+可单独下载 [BC_Revo3_T-O_0.1.0.deb](https://revo-public.oss-cn-hangzhou.aliyuncs.com/phoebe/BC_Revo3_T-O/BC_Revo3_T-O_0.1.0/BC_Revo3_T-O_0.1.0.deb)。下方 `prepare` 命令自动获取完整的 ZIP 部署包，不接受单独的 `.deb` 文件。ZIP 内含同名 Debian 安装包、README.md、versions.json 和 SHA256SUMS。请使用本页的安装步骤；包内说明适用于已有整机运行环境的工位。
 
 ```bash
 # 自动下载；已有同版缓存时直接校验

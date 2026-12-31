@@ -6,7 +6,7 @@ BrainCo Revo 灵巧手的手套遥操作与动作重定向工作空间。
 
 ## Revo3 遥操作上位机
 
-[下载 BC_Revo3_T-O_0.1.0.zip](https://revo-public.oss-cn-hangzhou.aliyuncs.com/phoebe/BC_Revo3_T-O_0.1.0.zip) · [安装、设备配置和常见问题](operator-console/README.md) · [本地安装（不用 Docker）](operator-console/README.md#本地安装)
+[下载 BC_Revo3_T-O_0.1.0.deb](https://revo-public.oss-cn-hangzhou.aliyuncs.com/phoebe/BC_Revo3_T-O/BC_Revo3_T-O_0.1.0/BC_Revo3_T-O_0.1.0.deb) · [安装、设备配置和常见问题](operator-console/README.md) · [本地安装（不用 Docker）](operator-console/README.md#本地安装)
 
 适用版本：**BC_Revo3_T-O_0.1.0**（上位机 v0.0.4）。支持左手、右手和双手，提供 3D 查看、骨长标定和个人活动范围标定。以下命令适用于 Ubuntu 22.04 x86_64 桌面，需已安装 Docker Engine，当前用户可运行 Docker。
 
@@ -16,7 +16,7 @@ sudo apt install -y git curl unzip xauth
 git clone --depth 1 --branch main https://github.com/BrainCoTech/Revo-Retargeting.git
 cd Revo-Retargeting/operator-console
 
-# 从阿里云 OSS 下载并校验指定版本；已有交付包时改用下一行的命令
+# 自动下载并校验 ZIP 部署包；如已有 ZIP，可改用下方注释中的命令。不要传入单独的 .deb 文件。
 bash console.sh prepare
 # bash console.sh prepare ~/Downloads/BC_Revo3_T-O_0.1.0.zip
 
